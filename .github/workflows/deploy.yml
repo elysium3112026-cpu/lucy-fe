@@ -3,8 +3,8 @@ on:
   push:
     branches: [develop]
 jobs:
-  deploy:
-    runs-on: self-hosted
+  build:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -17,4 +17,17 @@ jobs:
         run: |
           test -n "$VITE_LUCY_WS_URL" || { echo "Set the LUCY_WS_URL repository variable"; exit 1; }
           npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: self-hosted
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
       - run: rsync -a --delete dist/ /var/www/lucy/
