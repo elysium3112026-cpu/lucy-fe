@@ -1,0 +1,20 @@
+name: Deploy frontend
+on:
+  push:
+    branches: [develop]
+jobs:
+  deploy:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Build
+        env:
+          VITE_LUCY_WS_URL: ${{ vars.LUCY_WS_URL }}
+        run: |
+          test -n "$VITE_LUCY_WS_URL" || { echo "Set the LUCY_WS_URL repository variable"; exit 1; }
+          npm run build
+      - run: rsync -a --delete dist/ /var/www/lucy/
