@@ -13,9 +13,9 @@ jobs:
       - run: npm ci
       - name: Build
         env:
-          VITE_LUCY_WS_URL: ${{ vars.LUCY_WS_URL }}
+          VITE_LUCY_API_URL: ${{ vars.LUCY_API_URL }}
         run: |
-          test -n "$VITE_LUCY_WS_URL" || { echo "Set the LUCY_WS_URL repository variable"; exit 1; }
+          test -n "$VITE_LUCY_API_URL" || { echo "Set the LUCY_API_URL repository variable"; exit 1; }
           npm run build
       - uses: actions/upload-artifact@v4
         with:

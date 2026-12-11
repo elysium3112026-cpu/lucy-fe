@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@voxrt/wake-word-browser": "^0.1.1",
+    "livekit-client": "^2.26.3",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
