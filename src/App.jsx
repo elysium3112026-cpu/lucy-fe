@@ -1,29 +1,29 @@
 import { useEffect, useState } from "react";
 import RobotFace from "./component/RobotFace.jsx";
-import { useLiveKit } from "./voice/useLiveKit.js";
+import { useVoiceChat } from "./voice/useVoiceChat.js";
 
 const EMOTION_BY_STATE = { listening: "LISTENING", thinking: "THINKING" };
 
 export default function App() {
-  const v = useLiveKit();
+  const v = useVoiceChat();
   const speaking = v.agentState === "speaking";
   const [speechLevel, setSpeechLevel] = useState(0);
 
-  // Poll the output level while the robot talks so the mouth follows the audio.
+  // The browser voice exposes no audio level, so the mouth moves on a timer while Lucy talks.
   useEffect(() => {
     if (!speaking) { setSpeechLevel(0); return; }
-    let raf;
-    const tick = () => { setSpeechLevel(v.getSpeechLevel()); raf = requestAnimationFrame(tick); };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [speaking, v.getSpeechLevel]);
+    const timer = setInterval(() => setSpeechLevel(0.05 + Math.random() * 0.2), 100);
+    return () => clearInterval(timer);
+  }, [speaking]);
+
+  const emotion = EMOTION_BY_STATE[v.agentState] || v.reply?.emotion.toUpperCase() || "IDLE";
 
   return (
     <main className="app">
-      <RobotFace emotion={EMOTION_BY_STATE[v.agentState] || "IDLE"} level={speechLevel} speaking={speaking} />
+      <RobotFace emotion={emotion} level={speechLevel} speaking={speaking} />
       {v.reply && (
         <section className="bubble">
-          <p className="bubble-text">{v.reply}</p>
+          <p className="bubble-text">{v.reply.response}</p>
         </section>
       )}
       <p className="caption">{v.transcript ? `You: ${v.transcript}` : " "}</p>
@@ -34,7 +34,7 @@ export default function App() {
         ) : (
           <button onClick={v.stop}>Stop</button>
         )}
-        <span className="meta">{v.status === "on" ? v.agentState || "waiting for Lucy" : v.status}</span>
+        <span className="meta">{v.status === "on" ? v.agentState : "off"}</span>
       </div>
     </main>
   );
