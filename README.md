@@ -4,7 +4,7 @@ Lucy's robot face in the browser. You talk, the browser turns speech into text, 
 and the browser speaks the reply while the face shows its emotion.
 
 ```
-mic → speech recognition → POST /v2/chat → speech synthesis → speaker
+mic → speech recognition → POST /v1/chat → speech synthesis → speaker
 ```
 
 ## Run

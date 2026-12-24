@@ -11,7 +11,7 @@ function userId() {
   return id;
 }
 
-// Takes turns: listen for one sentence, send its text to /v2/chat, speak the reply, listen again.
+// Takes turns: listen for one sentence, send its text to /v1/chat, speak the reply, listen again.
 // The mic is off while Lucy speaks, so she doesn't hear herself.
 export function useVoiceChat() {
   const [status, setStatus] = useState("off"); // off | on
