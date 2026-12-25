@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ERROR_MESSAGES, SPEECH_LANGUAGE, STREAM_URL, USER_ID_KEY } from "./constants.js";
+import { ERROR_MESSAGES, SPEECH_LANGUAGE, STREAM_URL, USER_ID_KEY, VOICE_NAMES, VOICE_PITCH } from "./constants.js";
+import { readPose } from "../avatar/poses.js";
 import { createStreamClient } from "./streamClient.js";
 
 // A random id kept by the browser, so Lucy remembers this visitor.
@@ -12,13 +13,18 @@ function userId() {
   return id;
 }
 
+function lucyVoice() {
+  const voices = window.speechSynthesis.getVoices?.() ?? [];
+  return VOICE_NAMES.map((name) => voices.find((v) => v.name.startsWith(name))).find(Boolean);
+}
+
 // Takes turns: listen for one sentence, send its text over /v1/stream, speak the reply sentence
 // by sentence as it arrives, listen again. The mic is off while Lucy speaks, so she doesn't hear herself.
 export function useVoiceChat() {
   const [status, setStatus] = useState("off"); // off | on
   const [agentState, setAgentState] = useState(""); // connecting | listening | thinking | speaking
   const [transcript, setTranscript] = useState("");
-  const [reply, setReply] = useState(null); // { intent, emotion, response }
+  const [reply, setReply] = useState(null); // { intent, emotion, face, response }
   const [error, setError] = useState("");
   const sessionRef = useRef(null); // the running conversation; replaced or cleared to cancel it
 
@@ -111,6 +117,9 @@ export function useVoiceChat() {
         if (turn.next < turn.sentences.length) {
           const utterance = new SpeechSynthesisUtterance(turn.sentences[turn.next++]);
           utterance.lang = SPEECH_LANGUAGE;
+          const voice = lucyVoice();
+          if (voice) utterance.voice = voice;
+          utterance.pitch = VOICE_PITCH;
           session.utterance = utterance; // keeps it alive until onend fires
           const after = (said) => () => {
             if (!active() || session.turn !== turn) return;
@@ -142,7 +151,7 @@ export function useVoiceChat() {
         const { intent, emotion } = message;
         switch (message.type) {
           case "reply.start":
-            setReply({ intent, emotion, response: turn.sentences.join(" ") });
+            setReply({ intent, emotion, face: readPose(message.face), response: turn.sentences.join(" ") });
             return;
           case "reply.sentence":
             if (message.index !== turn.sentences.length) return; // already have it (replayed)
@@ -151,7 +160,7 @@ export function useVoiceChat() {
             break;
           case "reply.done":
             turn.ended = true;
-            setReply({ intent, emotion, response: message.response });
+            setReply((previous) => ({ ...previous, intent, emotion, response: message.response }));
             break;
           case "reply.cancelled":
             turn.ended = true;

@@ -1,0 +1,214 @@
+// Bends the portrait in real time. For every pixel on screen the shader works out which pixel of
+// the picture belongs there. Positions are in a 557 x 740 space over src/assets/lucy.jpg (which has
+// PORTRAIT_SCALE times as many pixels), measured by hand: another picture needs new numbers here.
+export const PORTRAIT_WIDTH = 557;
+export const PORTRAIT_HEIGHT = 740;
+const PORTRAIT_SCALE = 2;
+
+export const VERTEX = `
+attribute vec2 corner;
+void main() { gl_Position = vec4(corner, 0.0, 1.0); }
+`;
+
+// Suffix R is Lucy's right side (left of the picture), L her left side.
+export const FRAGMENT = `
+precision highp float;
+uniform sampler2D portrait;
+uniform vec2 screen;
+uniform float time;
+uniform vec3 head;                 // yaw, pitch, roll in radians
+uniform vec2 body;                 // lean, lift
+uniform float swing;               // how far the hair trails behind the head
+uniform vec3 eyeR, eyeL;           // look x, look y, open
+uniform vec2 browR, browL;         // raise, angle
+uniform vec4 lips;                 // open, width, smile, pucker
+uniform float blush;
+
+const vec2 SIZE = vec2(${PORTRAIT_WIDTH}.0, ${PORTRAIT_HEIGHT}.0);
+const float SCALE = ${PORTRAIT_SCALE}.0;
+const vec2 PIXELS = SIZE * SCALE;
+
+// 1 at the centre, fading out over the radius.
+float near(vec2 p, vec2 centre, vec2 radius) {
+  vec2 d = (p - centre) / radius;
+  return exp(-dot(d, d));
+}
+
+vec4 cubic(float t) {
+  float a = t * t, b = a * t;
+  return vec4(-0.5 * b + a - 0.5 * t, 1.5 * b - 2.5 * a + 1.0, -1.5 * b + 2.0 * a + 0.5 * t, 0.5 * b - 0.5 * a);
+}
+
+// Bicubic, so the picture stays clean when it is enlarged.
+vec3 paint(vec2 p) {
+  p = clamp(p * SCALE, vec2(2.0), PIXELS - 2.0) - 0.5;
+  vec2 base = floor(p), f = p - base;
+  vec4 wx = cubic(f.x), wy = cubic(f.y);
+  vec3 sum = vec3(0.0);
+  for (int j = 0; j < 4; j++) {
+    float y = float(j) - 0.5;
+    vec3 row = texture2D(portrait, (base + vec2(-0.5, y)) / PIXELS).rgb * wx.x
+             + texture2D(portrait, (base + vec2(0.5, y)) / PIXELS).rgb * wx.y
+             + texture2D(portrait, (base + vec2(1.5, y)) / PIXELS).rgb * wx.z
+             + texture2D(portrait, (base + vec2(2.5, y)) / PIXELS).rgb * wx.w;
+    sum += row * (j == 0 ? wy.x : j == 1 ? wy.y : j == 2 ? wy.z : wy.w);
+  }
+  return clamp(sum, 0.0, 1.0);
+}
+
+// An uneven breeze: waves that run down the hair, stronger in gusts.
+float breeze(float along, float seed) {
+  float gust = 0.65 + 0.35 * sin(time * 0.43 + seed) * sin(time * 0.71 + seed * 2.0);
+  return gust * (sin(along * 0.030 - time * 1.7 + seed) + 0.55 * sin(along * 0.061 - time * 2.9 + seed * 1.7)
+    + 0.3 * sin(along * 0.11 - time * 4.3 + seed * 2.3));
+}
+
+vec2 moveHair(vec2 p) {
+  // the long hair on the left of the picture, kept off the face and neck
+  float limit = mix(195.0, 250.0, smoothstep(390.0, 500.0, p.y));
+  float left = near(p, vec2(120.0, 430.0), vec2(95.0, 230.0)) * (1.0 - smoothstep(limit - 50.0, limit + 15.0, p.x));
+  float right = near(p, vec2(420.0, 270.0), vec2(45.0, 150.0)) * smoothstep(382.0, 420.0, p.x);
+  float crown = near(p, vec2(290.0, 45.0), vec2(150.0, 45.0));
+  float strands = p.y + p.x * 0.35;           // neighbours move a little apart
+  p.x -= left * (breeze(strands, 0.0) * 6.5 + swing * 26.0);
+  p.x -= right * (breeze(strands, 2.0) * 5.0 + swing * 16.0);
+  p.y -= left * breeze(p.x * 1.6, 4.0) * 2.0;
+  p.y -= crown * breeze(p.x * 1.4, 1.0) * 1.8;
+  return p;
+}
+
+vec2 moveBody(vec2 p) {
+  float side = (p.x - 290.0) / 270.0;
+  float person = exp(-side * side * side * side);
+  p.x -= body.x * 13.0 * person * (1.0 - p.y / 900.0);  // leans from the waist
+  float breath = sin(time * 1.5);
+  p.y += (breath * 2.6 + body.y * 8.0) * near(p, vec2(290.0, 560.0), vec2(300.0, 170.0));
+  p.x += (p.x - 290.0) * breath * 0.007 * near(p, vec2(290.0, 600.0), vec2(260.0, 150.0));
+  p.y -= body.x * 6.0 * (near(p, vec2(470.0, 520.0), vec2(120.0, 130.0)) - near(p, vec2(110.0, 540.0), vec2(120.0, 130.0)));
+  return p;
+}
+
+vec2 moveHead(vec2 p) {
+  // tilt around the neck, fading towards the shoulders and the wall
+  vec2 pivot = vec2(300.0, 430.0);
+  float side = (p.x - 295.0) / 250.0;
+  float weight = (1.0 - smoothstep(300.0, 520.0, p.y)) * exp(-side * side * side * side);
+  float a = -head.z * weight;
+  vec2 d = p - pivot;
+  p = pivot + vec2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a));
+  // turn and nod: the nearer a part is, the further it moves, which reads as depth
+  float whole = near(p, vec2(295.0, 220.0), vec2(180.0, 200.0));
+  float face = near(p, vec2(313.0, 255.0), vec2(100.0, 115.0));
+  float nose = near(p, vec2(319.0, 265.0), vec2(34.0, 42.0));
+  p.x -= head.x * (13.0 * whole + 5.0 * face + 1.5 * nose);
+  p.y += head.y * (8.0 * whole + 4.0 * face + 1.0 * nose);
+  return p;
+}
+
+vec2 moveBrow(vec2 p, vec2 middle, vec2 inner, vec2 brow) {
+  p.y += brow.x * 6.0 * near(p, middle, vec2(38.0, 12.0));
+  p.y += brow.y * 5.5 * near(p, inner, vec2(17.0, 12.0));
+  return p;
+}
+
+// outer/inner: corners of the eye; up/down: how far the lids bulge from the line between them.
+vec2 moveEye(vec2 p, vec2 outer, vec2 inner, float up, float down, vec2 iris, vec3 eye) {
+  float t = (p.x - outer.x) / (inner.x - outer.x);
+  if (t <= 0.0 || t >= 1.0) return p;
+  float bulge = 4.0 * t * (1.0 - t);
+  float line = mix(outer.y, inner.y, t);
+  float upper = line - up * bulge;
+  float lower = line + down * bulge;
+  float lash = (lower - upper) * 0.24;        // thickness of the lash line, kept as painted
+  float edge = upper + lash;
+  float shut = 1.0 - eye.z;                   // below 0 opens wider than painted
+  float moved = edge + (lower - 1.0 - edge) * shut;
+  float top = upper - 11.0 * bulge;           // the lid's skin stretches from here
+  if (p.y < top || p.y > lower) return p;
+  if (p.y < moved - lash) {
+    p.y = top + (p.y - top) * (edge - lash - top) / max(moved - lash - top, 0.01);
+  } else if (p.y < moved) {
+    p.y += edge - moved;
+  } else {
+    if (shut < 0.0) p.y = lower - (lower - p.y) * (lower - edge) / (lower - moved);
+    float inside = 1.0 - smoothstep(9.0, 19.0, abs(p.x - iris.x));
+    p -= vec2(eye.x * 5.0, eye.y * 2.0) * inside;
+  }
+  return p;
+}
+
+// The lid of a closing eye: skin blended from above and below the eye, with lashes on its edge.
+vec3 closeLid(vec3 color, vec2 p, vec2 outer, vec2 inner, float up, float down, float open) {
+  float t = (p.x - outer.x) / (inner.x - outer.x);
+  float amount = smoothstep(0.2, 0.5, 1.0 - open);
+  if (t <= 0.0 || t >= 1.0 || amount == 0.0) return color;
+  float bulge = 4.0 * t * (1.0 - t);
+  float line = mix(outer.y, inner.y, t);
+  float upper = line - up * bulge;
+  float lower = line + (down + 1.5) * bulge;
+  float edge = mix(upper + (lower - upper) * 0.24, lower, 1.0 - open);
+  float top = upper - 1.5 * bulge;
+  float v = clamp((p.y - top) / max(edge - top, 0.01), 0.0, 1.0);
+  vec2 above = vec2(p.x, line - up - 5.0);    // clear of the painted fold and lashes
+  vec3 lidSkin = (paint(above - vec2(4.0, 0.0)) + paint(above) + paint(above + vec2(4.0, 0.0))) / 3.0;
+  vec3 skin = mix(lidSkin, paint(vec2(p.x, lower + 6.0)), v);
+  skin *= 0.93 + 0.13 * sin(v * 3.1416);
+  float cover = smoothstep(top - 0.8, top + 1.2, p.y) * (1.0 - smoothstep(edge - 0.3, edge + 0.7, p.y));
+  color = mix(color, skin, cover * amount * smoothstep(0.0, 0.12, bulge));
+  float thick = mix(2.0, 0.9, t) * smoothstep(0.0, 0.35, bulge);
+  float lash = 1.0 - smoothstep(thick * 0.45, thick, abs(p.y - edge));
+  return mix(color, vec3(0.15, 0.05, 0.04), lash * amount * 0.85);
+}
+
+void main() {
+  vec2 p = vec2(gl_FragCoord.x, screen.y - gl_FragCoord.y) / screen * SIZE;
+  p = SIZE * 0.5 + (p - SIZE * 0.5) * 0.955;  // slightly enlarged, so no edge shows when she moves
+  p = moveBody(p);
+  p = moveHead(p);
+  p = moveHair(p);
+
+  p = moveBrow(p, vec2(271.0, 195.0), vec2(300.0, 198.0), browR);
+  p = moveBrow(p, vec2(364.5, 198.5), vec2(344.0, 200.0), browL);
+
+  // lips: corners first, then the opening
+  float open = lips.x, smile = lips.z, pucker = lips.w;
+  float cornerR = near(p, vec2(277.0, 317.0), vec2(21.0, 17.0));
+  float cornerL = near(p, vec2(347.0, 317.0), vec2(18.0, 17.0));
+  float spread = (lips.y - 1.0) * 16.0 + smile * 3.0 - pucker * 8.0;
+  p.x += (cornerR - cornerL * 0.8) * spread;
+  p.y += (cornerR + cornerL) * smile * 5.0;
+  p.y += smile * 2.5 * (near(p, vec2(256.5, 284.5), vec2(29.0, 25.0)) + near(p, vec2(364.5, 281.0), vec2(20.0, 25.0)));
+  p.y -= (p.y - 318.0) * pucker * 0.22 * near(p, vec2(313.5, 318.0), vec2(26.0, 16.0));
+  p.y -= open * 5.0 * near(p, vec2(319.0, 368.0), vec2(60.0, 26.0));
+
+  float across = clamp((p.x - 276.0) / 71.0, 0.0, 1.0);
+  float seam = 317.5 + 0.9 * across;
+  float gap = open * 17.0 * pow(4.0 * across * (1.0 - across), 0.75);
+  float below = p.y - seam;
+  float depth = below;                        // position inside the open mouth
+  if (below > gap) p.y -= gap * (1.0 - smoothstep(0.0, 60.0, below - gap));
+  else if (below > 0.0) p.y = seam;
+
+  vec2 onFace = p;
+  p = moveEye(p, vec2(241.0, 224.5), vec2(296.0, 234.0), 13.2, 6.5, vec2(267.5, 226.0), eyeR);
+  p = moveEye(p, vec2(380.0, 229.0), vec2(337.0, 234.0), 12.5, 7.0, vec2(357.0, 229.0), eyeL);
+
+  vec3 color = paint(p);
+  color = closeLid(color, onFace, vec2(241.0, 224.5), vec2(296.0, 234.0), 13.2, 6.5, eyeR.z);
+  color = closeLid(color, onFace, vec2(380.0, 229.0), vec2(337.0, 234.0), 12.5, 7.0, eyeL.z);
+
+  if (gap > 0.3) {
+    float inside = smoothstep(0.0, 1.0, depth) * (1.0 - smoothstep(gap - 1.0, gap, depth));
+    vec3 mouth = mix(vec3(0.25, 0.05, 0.05), vec3(0.62, 0.2, 0.18), smoothstep(gap * 0.55, gap, depth) * 0.7);
+    float teethEnd = min(gap * 0.62, 6.0) * smoothstep(0.08, 0.3, across) * smoothstep(0.96, 0.75, across);
+    float teeth = 1.0 - smoothstep(teethEnd - 1.0, teethEnd, depth);
+    vec3 enamel = vec3(0.88, 0.72, 0.6) * (0.7 + 0.3 * smoothstep(0.0, 2.5, depth)) * (0.72 + 0.28 * sin(across * 3.1416));
+    mouth = mix(mouth, enamel, teeth * step(0.5, teethEnd));
+    color = mix(color, mouth, inside);
+  }
+
+  float cheeks = near(p, vec2(256.5, 271.5), vec2(23.0, 17.0)) + near(p, vec2(363.0, 270.0), vec2(17.0, 17.0));
+  color = mix(color, color * vec3(1.06, 0.74, 0.72), cheeks * blush * 0.6);
+  gl_FragColor = vec4(color, 1.0);
+}
+`;

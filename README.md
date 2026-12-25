@@ -1,7 +1,7 @@
 # lucy-fe
 
-Lucy's robot face in the browser. You talk, the browser turns speech into text, `lucy-core` answers,
-and the browser speaks the reply sentence by sentence while the face shows its emotion.
+Lucy in the browser, as an animated character on a video-call screen. You talk, the browser turns speech into text, `lucy-core` answers,
+and the browser speaks the reply sentence by sentence while her face shows the emotion.
 
 ```
 mic → speech recognition → WebSocket /v1/stream → speech synthesis → speaker
@@ -21,6 +21,16 @@ Set `VITE_LUCY_API_URL` in `.env` to use another backend.
 
 The message protocol is in `lucy-core`, `docs/EL-27-streaming-spec.md`. The server only accepts
 the stream from web addresses listed by name in its `server.allowed_origins`; `*` does not count.
+
+## Login
+
+A placeholder: any email and password open the call screen, nothing is sent or stored, and it protects nothing.
+
+## Lucy's face
+
+`src/assets/lucy.jpg` is animated by a WebGL shader (`src/avatar/shader.js`). Every expression is a set of
+numbers for the head, body, each eye, each eyebrow and the lips, listed in `src/avatar/poses.js`. If the server
+adds a `face` object with any of them to `reply.start`, it is laid over the preset of the emotion. The feature positions in the shader belong to this picture; another one needs new numbers.
 
 ## Limits
 
