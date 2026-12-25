@@ -39,10 +39,10 @@ function createPainter(gl, image) {
   ]) gl.texParameteri(gl.TEXTURE_2D, name, value);
   const at = (name) => gl.getUniformLocation(program, name);
   const uniforms = Object.fromEntries(
-    ["screen", "time", "head", "body", "swing", "eyeR", "eyeL", "browR", "browL", "lips", "blush"].map((name) => [name, at(name)]),
+    ["screen", "time", "head", "body", "swing", "eyeR", "eyeL", "browR", "browL", "lidR", "lidL", "lips", "skew", "wrinkle", "cheekRaise", "blush"].map((name) => [name, at(name)]),
   );
 
-  return ({ head, body, leftEye, rightEye, leftBrow, rightBrow, lips, blush }, swing, time) => {
+  return ({ head, body, leftEye, rightEye, leftBrow, rightBrow, lips, nose, cheeks, blush }, swing, time) => {
     const { drawingBufferWidth: width, drawingBufferHeight: height } = gl;
     gl.viewport(0, 0, width, height);
     gl.uniform2f(uniforms.screen, width, height);
@@ -52,8 +52,13 @@ function createPainter(gl, image) {
     gl.uniform1f(uniforms.swing, swing);
     gl.uniform3f(uniforms.eyeR, rightEye.x, rightEye.y, rightEye.open);
     gl.uniform3f(uniforms.eyeL, leftEye.x, leftEye.y, leftEye.open);
-    gl.uniform2f(uniforms.browR, rightBrow.raise, rightBrow.angle);
-    gl.uniform2f(uniforms.browL, leftBrow.raise, leftBrow.angle);
+    gl.uniform3f(uniforms.browR, rightBrow.raise, rightBrow.angle, rightBrow.curve);
+    gl.uniform3f(uniforms.browL, leftBrow.raise, leftBrow.angle, leftBrow.curve);
+    gl.uniform2f(uniforms.lidR, rightEye.squint, rightEye.pupil);
+    gl.uniform2f(uniforms.lidL, leftEye.squint, leftEye.pupil);
+    gl.uniform1f(uniforms.skew, lips.skew);
+    gl.uniform1f(uniforms.wrinkle, nose.wrinkle);
+    gl.uniform1f(uniforms.cheekRaise, cheeks.raise);
     gl.uniform4f(uniforms.lips, lips.open, lips.width, lips.smile, lips.pucker);
     gl.uniform1f(uniforms.blush, blush);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -106,10 +111,11 @@ function createLife() {
 }
 
 // Lucy's portrait, animated. `emotion` picks a preset pose; `pose` (see poses.js) overrides any part of it.
-export default function Avatar({ emotion = "IDLE", speaking = false, pose = null }) {
+// `still` holds the pose without blinking or moving, for tuning.
+export default function Avatar({ emotion = "IDLE", speaking = false, pose = null, still = false }) {
   const canvasRef = useRef(null);
   const wanted = useRef(null);
-  wanted.current = { emotion, speaking, pose };
+  wanted.current = { emotion, speaking, pose, still };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -129,7 +135,7 @@ export default function Avatar({ emotion = "IDLE", speaking = false, pose = null
         const seconds = Math.min(0.1, Math.max(0, now - last) / 1000);
         last = now;
         const target = completePose(POSES[wanted.current.emotion], wanted.current.pose);
-        addLife(target, wanted.current.speaking, now, current.head.yaw);
+        if (!wanted.current.still) addLife(target, wanted.current.speaking, now, current.head.yaw);
         approach(current, target, (part) => 1 - Math.exp(-seconds * (SPEED[part] ?? 8)));
         trail += (current.head.yaw - trail) * (1 - Math.exp(-seconds * 2.2));
         const scale = Math.min(2, window.devicePixelRatio || 1);

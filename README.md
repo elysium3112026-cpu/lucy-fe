@@ -32,6 +32,9 @@ A placeholder: any email and password open the call screen, nothing is sent or s
 numbers for the head, body, each eye, each eyebrow and the lips, listed in `src/avatar/poses.js`. If the server
 adds a `face` object with any of them to `reply.start`, it is laid over the preset of the emotion. The feature positions in the shader belong to this picture; another one needs new numbers.
 
+To tune expressions, run `npm run dev` and open `http://localhost:5173/?lab`: a slider for every number, starting
+from any preset. **Copy JSON** gives the pose to paste into `poses.js`. The lab is not part of the built site.
+
 ## Limits
 
 - Needs the Web Speech API: Chrome and Safari work, Firefox has no speech recognition.

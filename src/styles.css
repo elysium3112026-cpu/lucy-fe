@@ -54,3 +54,15 @@ button { border:0; border-radius:999px; padding:12px 28px; font:inherit; font-we
   .login-done .login-panel { transform:translateY(100%); }
 }
 @media (prefers-reduced-motion:reduce) { .login-panel { transition:none; } }
+
+/* Face lab: the picture on the left, a slider for every number on the right. */
+.lab { display:flex; height:100vh; height:100dvh; }
+.lab-stage { position:relative; flex:1; min-width:0; overflow:hidden; background:#dc9f42; }
+.lab-panel { flex:0 0 340px; overflow-y:auto; padding:14px 18px 40px; }
+.lab-panel fieldset { border:0; border-top:1px solid rgba(255,255,255,.15); margin:12px 0 0; padding:8px 0 0; }
+.lab-panel legend { font-weight:600; padding-right:8px; }
+.lab-panel label { display:grid; grid-template-columns:62px 1fr 40px; align-items:center; gap:8px; }
+.lab-panel select { width:100%; padding:8px; font:inherit; }
+.lab-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.lab-actions button { padding:8px 14px; background:#3b3f63; }
+@media (max-width:760px) { .lab { flex-direction:column; } .lab-panel { flex:1 1 50%; } }

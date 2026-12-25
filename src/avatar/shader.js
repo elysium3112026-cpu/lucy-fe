@@ -20,7 +20,9 @@ uniform vec3 head;                 // yaw, pitch, roll in radians
 uniform vec2 body;                 // lean, lift
 uniform float swing;               // how far the hair trails behind the head
 uniform vec3 eyeR, eyeL;           // look x, look y, open
-uniform vec2 browR, browL;         // raise, angle
+uniform vec3 browR, browL;         // raise, angle, curve
+uniform vec2 lidR, lidL;           // squint, pupil size
+uniform float skew, wrinkle, cheekRaise;
 uniform vec4 lips;                 // open, width, smile, pucker
 uniform float blush;
 
@@ -105,14 +107,15 @@ vec2 moveHead(vec2 p) {
   return p;
 }
 
-vec2 moveBrow(vec2 p, vec2 middle, vec2 inner, vec2 brow) {
+vec2 moveBrow(vec2 p, vec2 middle, vec2 outer, vec2 inner, vec3 brow) {
   p.y += brow.x * 6.0 * near(p, middle, vec2(38.0, 12.0));
+  p.y += brow.z * 5.0 * (near(p, middle, vec2(16.0, 12.0)) - 0.6 * (near(p, outer, vec2(13.0, 12.0)) + near(p, inner, vec2(13.0, 12.0))));
   p.y += brow.y * 5.5 * near(p, inner, vec2(17.0, 12.0));
   return p;
 }
 
 // outer/inner: corners of the eye; up/down: how far the lids bulge from the line between them.
-vec2 moveEye(vec2 p, vec2 outer, vec2 inner, float up, float down, vec2 iris, vec3 eye) {
+vec2 moveEye(vec2 p, vec2 outer, vec2 inner, float up, float down, vec2 iris, vec3 eye, float pupil) {
   float t = (p.x - outer.x) / (inner.x - outer.x);
   if (t <= 0.0 || t >= 1.0) return p;
   float bulge = 4.0 * t * (1.0 - t);
@@ -133,6 +136,9 @@ vec2 moveEye(vec2 p, vec2 outer, vec2 inner, float up, float down, vec2 iris, ve
     if (shut < 0.0) p.y = lower - (lower - p.y) * (lower - edge) / (lower - moved);
     float inside = 1.0 - smoothstep(9.0, 19.0, abs(p.x - iris.x));
     p -= vec2(eye.x * 5.0, eye.y * 2.0) * inside;
+    vec2 d = p - iris;                         // the middle of the iris grows or shrinks
+    float grow = 1.0 + (pupil - 0.5) * 1.1;
+    p = iris + d * mix(1.0 / grow, 1.0, smoothstep(2.0, 11.0, length(d)));
   }
   return p;
 }
@@ -167,8 +173,14 @@ void main() {
   p = moveHead(p);
   p = moveHair(p);
 
-  p = moveBrow(p, vec2(271.0, 195.0), vec2(300.0, 198.0), browR);
-  p = moveBrow(p, vec2(364.5, 198.5), vec2(344.0, 200.0), browL);
+  p = moveBrow(p, vec2(271.0, 195.0), vec2(242.0, 201.0), vec2(300.0, 198.0), browR);
+  p = moveBrow(p, vec2(364.5, 198.5), vec2(387.0, 202.0), vec2(344.0, 200.0), browL);
+
+  // lower lids, cheeks and nose
+  p.y += lidR.x * 6.5 * near(p, vec2(268.0, 238.0), vec2(24.0, 7.0));
+  p.y += lidL.x * 6.5 * near(p, vec2(358.0, 238.0), vec2(21.0, 7.0));
+  p.y += cheekRaise * 5.0 * (near(p, vec2(256.5, 270.0), vec2(28.0, 20.0)) + near(p, vec2(364.0, 269.0), vec2(20.0, 20.0)));
+  p.y += wrinkle * 4.0 * near(p, vec2(319.0, 268.0), vec2(22.0, 18.0));
 
   // lips: corners first, then the opening
   float open = lips.x, smile = lips.z, pucker = lips.w;
@@ -177,6 +189,8 @@ void main() {
   float spread = (lips.y - 1.0) * 16.0 + smile * 3.0 - pucker * 8.0;
   p.x += (cornerR - cornerL * 0.8) * spread;
   p.y += (cornerR + cornerL) * smile * 5.0;
+  p.x -= (cornerR + cornerL) * skew * 3.0;
+  p.y += (cornerL - cornerR * 0.4) * skew * 4.5;
   p.y += smile * 2.5 * (near(p, vec2(256.5, 284.5), vec2(29.0, 25.0)) + near(p, vec2(364.5, 281.0), vec2(20.0, 25.0)));
   p.y -= (p.y - 318.0) * pucker * 0.22 * near(p, vec2(313.5, 318.0), vec2(26.0, 16.0));
   p.y -= open * 5.0 * near(p, vec2(319.0, 368.0), vec2(60.0, 26.0));
@@ -190,8 +204,8 @@ void main() {
   else if (below > 0.0) p.y = seam;
 
   vec2 onFace = p;
-  p = moveEye(p, vec2(241.0, 224.5), vec2(296.0, 234.0), 13.2, 6.5, vec2(267.5, 226.0), eyeR);
-  p = moveEye(p, vec2(380.0, 229.0), vec2(337.0, 234.0), 12.5, 7.0, vec2(357.0, 229.0), eyeL);
+  p = moveEye(p, vec2(241.0, 224.5), vec2(296.0, 234.0), 13.2, 6.5, vec2(267.5, 226.0), eyeR, lidR.y);
+  p = moveEye(p, vec2(380.0, 229.0), vec2(337.0, 234.0), 12.5, 7.0, vec2(357.0, 229.0), eyeL, lidL.y);
 
   vec3 color = paint(p);
   color = closeLid(color, onFace, vec2(241.0, 224.5), vec2(296.0, 234.0), 13.2, 6.5, eyeR.z);
@@ -209,6 +223,9 @@ void main() {
 
   float cheeks = near(p, vec2(256.5, 271.5), vec2(23.0, 17.0)) + near(p, vec2(363.0, 270.0), vec2(17.0, 17.0));
   color = mix(color, color * vec3(1.06, 0.74, 0.72), cheeks * blush * 0.6);
+  // two soft creases across the top of a wrinkled nose
+  float crease = near(onFace, vec2(316.0, 240.0), vec2(9.0, 2.6)) + near(onFace, vec2(317.0, 248.0), vec2(10.0, 2.6));
+  color *= 1.0 - 0.09 * wrinkle * crease;
   gl_FragColor = vec4(color, 1.0);
 }
 `;
