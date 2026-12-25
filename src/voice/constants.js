@@ -3,6 +3,9 @@ export const STREAM_URL = `${API_URL.replace(/^http/, "ws")}/v1/stream`; // http
 export const PROTOCOL_VERSION = 1;
 export const USER_ID_KEY = "lucy-user-id";
 export const SPEECH_LANGUAGE = "en-US";
+// Lucy's voice: the first of these that the browser has, else its default.
+export const VOICE_NAMES = ["Samantha", "Microsoft Aria", "Microsoft Jenny", "Microsoft Zira", "Google US English"];
+export const VOICE_PITCH = 1.1;
 
 export const RECONNECT_BASE_MS = 500;
 export const RECONNECT_MAX_MS = 15000;
