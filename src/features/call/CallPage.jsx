@@ -1,5 +1,5 @@
 import { backdropOf } from "../../characters/index.js";
-import { useAuth } from "../auth/AuthProvider.jsx";
+import AccountMenu from "../auth/AccountMenu.jsx";
 import Avatar from "../avatar/Avatar.jsx";
 import { useVoiceChat } from "../voice/useVoiceChat.js";
 import { useCallTime } from "./useCallTime.js";
@@ -10,7 +10,6 @@ const STATE_LABELS = { connecting: "Connecting…", listening: "Listening", thin
 
 // The video-call screen.
 export default function CallPage({ character }) {
-  const { signOut } = useAuth();
   const v = useVoiceChat(character);
   const inCall = v.status === "on";
   const speaking = v.agentState === "speaking";
@@ -30,7 +29,7 @@ export default function CallPage({ character }) {
           <span className="meta">{inCall ? `${STATE_LABELS[v.agentState] || ""} · ${time}` : "Not in a call"}</span>
         </header>
 
-        <button className="sign-out" onClick={signOut}>Sign out</button>
+        <AccountMenu onBeforeDelete={v.stop} />
 
         <div className="call-bottom">
           {v.error && <p className="err">{v.error}</p>}

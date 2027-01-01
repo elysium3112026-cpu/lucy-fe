@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { accessToken } from "../auth/session.js";
 import { ERROR_MESSAGES, SPEECH_LANGUAGE, STREAM_URL } from "./constants.js";
 import { readPose } from "../avatar/poses.js";
 import { createSpeaker } from "./speaker.js";
@@ -179,6 +180,7 @@ export function useVoiceChat(character) {
       session.client = createStreamClient({
         url: `${STREAM_URL}?character=${encodeURIComponent(character.id)}`,
         robotId: userId(),
+        getToken: accessToken,
         onReady,
         onMessage,
         onDown,

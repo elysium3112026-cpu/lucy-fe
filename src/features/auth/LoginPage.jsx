@@ -1,66 +1,87 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { backdropOf } from "../../characters/index.js";
 import Avatar from "../avatar/Avatar.jsx";
 import { useAuth } from "./AuthProvider.jsx";
+import { showGoogleButton } from "./google.js";
 import "./login.css";
 
 const WELCOME_MS = 1100; // the character smiles before the call screen opens
 
-const SHUT = { open: 0 };
-// What the character does while you fill in the form. She does not look at your password.
-const POSES = {
-  email: { head: { yaw: 0.5, pitch: -0.2 }, leftEye: { x: 0.7, y: 0.2 }, rightEye: { x: 0.7, y: 0.2 }, lips: { smile: 0.4 } },
-  password: { head: { yaw: -0.4, pitch: -0.3 }, leftEye: SHUT, rightEye: SHUT, lips: { smile: 0.5 } },
-  peek: { head: { yaw: 0.2 }, leftEye: { open: 1, x: 0.6 }, rightEye: SHUT, leftBrow: { raise: 0.8 }, lips: { smile: 0.9 } },
-};
+// She looks over at the button while you are on it.
+const LOOKING = { head: { yaw: 0.5, pitch: -0.2 }, leftEye: { x: 0.7, y: 0.2 }, rightEye: { x: 0.7, y: 0.2 }, lips: { smile: 0.6 } };
 
-// Dummy login: any email and password work, and neither is stored or sent anywhere.
 export default function LoginPage({ character }) {
-  const { signIn } = useAuth();
-  const [focus, setFocus] = useState(null); // email | password
-  const [visible, setVisible] = useState(false);
-  const [welcome, setWelcome] = useState(false);
+  const { signInWithGoogle, enter } = useAuth();
+  const [user, setUser] = useState(null); // set once Google sign-in has worked
+  const [busy, setBusy] = useState(false);
+  const [looking, setLooking] = useState(false);
+  const [error, setError] = useState("");
+  const [buttonFailed, setButtonFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const buttonRef = useRef(null);
 
   useEffect(() => {
-    if (!welcome) return;
-    const timer = setTimeout(signIn, WELCOME_MS);
-    return () => clearTimeout(timer);
-  }, [welcome]);
+    let gone = false;
+    const signIn = async (credential) => {
+      setBusy(true);
+      setError("");
+      try {
+        const signedIn = await signInWithGoogle(credential);
+        if (!gone) setUser(signedIn);
+      } catch (problem) {
+        console.warn("sign-in failed", problem);
+        if (gone) return;
+        setError(problem.status === 401 ? "Google sign-in was not accepted. Try again." : problem.message);
+        setBusy(false);
+      }
+    };
+    showGoogleButton(buttonRef.current, signIn).catch((problem) => {
+      console.warn("could not show the Google button", problem);
+      if (gone) return;
+      setError(problem.message);
+      setButtonFailed(true);
+    });
+    return () => {
+      gone = true;
+    };
+  }, [attempt, signInWithGoogle]);
 
-  const pose = welcome ? null : POSES[focus === "password" && visible ? "peek" : focus];
-  const watch = (name) => ({ onFocus: () => setFocus(name), onBlur: () => setFocus(null) });
+  useEffect(() => {
+    if (!user) return;
+    const timer = setTimeout(() => enter(user), WELCOME_MS);
+    return () => clearTimeout(timer);
+  }, [user, enter]);
+
+  const retry = () => {
+    setError("");
+    setButtonFailed(false);
+    setAttempt((count) => count + 1);
+  };
 
   return (
-    <main className={`login${welcome ? " login-done" : ""}`} style={{ background: backdropOf(character) }}>
+    <main className={`login${user ? " login-done" : ""}`} style={{ background: backdropOf(character) }}>
       <div className="login-stage">
-        <Avatar character={character} emotion={welcome ? "HAPPY" : "IDLE"} pose={pose} />
+        <Avatar character={character} emotion={user ? "HAPPY" : "IDLE"} pose={looking && !user ? LOOKING : null} />
       </div>
 
       <section className="login-panel">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            setWelcome(true);
-          }}
-        >
-          <h1>{welcome ? "There you are." : `${character.name} is ready to talk.`}</h1>
-          <p className="login-lead">{welcome ? `Calling ${character.name}…` : "Sign in to start your call."}</p>
+        <div className="login-content">
+          <h1>{user ? "There you are." : `${character.name} is ready to talk.`}</h1>
+          <p className="login-lead" aria-live="polite">
+            {user ? `Calling ${character.name}…` : busy ? "Signing you in…" : "Sign in to start your call."}
+          </p>
 
-          <label htmlFor="email">Email</label>
-          <input id="email" name="email" type="email" autoComplete="off" placeholder="you@example.com" required disabled={welcome} {...watch("email")} />
-
-          <label htmlFor="password">Password</label>
-          <div className="login-password">
-            <input id="password" name="password" type={visible ? "text" : "password"} autoComplete="off" required disabled={welcome} {...watch("password")} />
-            {/* keeps the field focused, so she peeks instead of opening her eyes */}
-            <button type="button" aria-pressed={visible} onMouseDown={(event) => event.preventDefault()} onClick={() => setVisible(!visible)}>
-              {visible ? "Hide" : "Show"}
-            </button>
-          </div>
-
-          <button className="login-submit" disabled={welcome}>Sign in</button>
-          <p className="login-note">Demo login: any email and password will do.</p>
-        </form>
+          {error && <p className="login-error" role="alert">{error}</p>}
+          {/* Google draws into this; it stays mounted so a retry can draw again */}
+          <div
+            ref={buttonRef}
+            className="login-google"
+            hidden={busy || buttonFailed}
+            onPointerEnter={() => setLooking(true)}
+            onPointerLeave={() => setLooking(false)}
+          />
+          {buttonFailed && <button className="login-retry" onClick={retry}>Try again</button>}
+        </div>
       </section>
     </main>
   );
