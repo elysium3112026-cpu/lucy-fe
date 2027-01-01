@@ -64,7 +64,7 @@ vec3 paint(vec2 p) {
 // An uneven breeze: waves that run down the hair, stronger in gusts.
 float breeze(float along, float seed) {
   float gust = 0.65 + 0.35 * sin(time * 0.43 + seed) * sin(time * 0.71 + seed * 2.0);
-  return gust * (sin(along * 0.030 - time * 1.7 + seed) + 0.55 * sin(along * 0.061 - time * 2.9 + seed * 1.7)
+  return ${num(hair.breeze)} * gust * (sin(along * 0.030 - time * 1.7 + seed) + 0.55 * sin(along * 0.061 - time * 2.9 + seed * 1.7)
     + 0.3 * sin(along * 0.11 - time * 4.3 + seed * 2.3));
 }
 
@@ -147,7 +147,7 @@ vec2 moveEye(vec2 p, vec2 outer, vec2 inner, float up, float down, vec2 iris, ve
 }
 
 // The lid of a closing eye: skin blended from above and below the eye, with lashes on its edge.
-vec3 closeLid(vec3 color, vec2 p, vec2 outer, vec2 inner, float up, float down, float open) {
+vec3 closeLid(vec3 color, vec2 p, vec2 outer, vec2 inner, float up, float down, float open, float rise, float curve) {
   float t = (p.x - outer.x) / (inner.x - outer.x);
   float amount = smoothstep(0.2, 0.5, 1.0 - open);
   if (t <= 0.0 || t >= 1.0 || amount == 0.0) return color;
@@ -156,17 +156,45 @@ vec3 closeLid(vec3 color, vec2 p, vec2 outer, vec2 inner, float up, float down, 
   float upper = line - up * bulge;
   float lower = line + (down + 1.5) * bulge;
   float edge = mix(upper + (lower - upper) * 0.24, lower, 1.0 - open);
-  float top = upper - 1.5 * bulge;
+  float top = line - (up + rise) * pow(bulge, curve);
   float v = clamp((p.y - top) / max(edge - top, 0.01), 0.0, 1.0);
   vec2 above = vec2(p.x, line - up - 5.0);    // clear of the painted fold and lashes
-  vec3 lidSkin = (paint(above - vec2(4.0, 0.0)) + paint(above) + paint(above + vec2(4.0, 0.0))) / 3.0;
-  vec3 skin = mix(lidSkin, paint(vec2(p.x, lower + 6.0)), v);
+  vec3 lidSkin = vec3(0.0);                   // averaged widely, so single hairs leave no streaks
+  for (int i = -3; i <= 3; i++) lidSkin += paint(above + vec2(float(i) * 2.7, 0.0)) + paint(above + vec2(float(i) * 2.7 + 1.3, -2.0));
+  lidSkin /= 14.0;
+  vec3 lowSkin = vec3(0.0);
+  for (int i = -3; i <= 3; i++) lowSkin += paint(vec2(p.x + float(i) * 2.7, lower + 6.0)) + paint(vec2(p.x + float(i) * 2.7 + 1.3, lower + 8.0));
+  lowSkin /= 14.0;
+  vec3 skin = mix(lidSkin, lowSkin, v);
   skin *= 0.93 + 0.13 * sin(v * 3.1416);
-  float cover = smoothstep(top - 0.8, top + 1.2, p.y) * (1.0 - smoothstep(edge - 0.3, edge + 0.7, p.y));
+  float cover = smoothstep(top - 0.8, top + rise * 0.8, p.y) * (1.0 - smoothstep(edge - 0.3, edge + 0.7, p.y));
   color = mix(color, skin, cover * amount * smoothstep(0.0, 0.12, bulge));
   float thick = mix(2.0, 0.9, t) * smoothstep(0.0, 0.35, bulge);
   float lash = 1.0 - smoothstep(thick * 0.45, thick, abs(p.y - edge));
   return mix(color, vec3(0.15, 0.05, 0.04), lash * amount * 0.85);
+}
+
+// The inside of the open mouth. x: distance from the line between the front teeth; depth: below the upper lip.
+// The teeth belong to the upper jaw, so they keep their size and the lips only uncover them.
+vec3 paintMouth(float x, float depth, float gap) {
+  float away = abs(x);
+  // the edges of the tooth at this place: two front teeth, then narrower ones, turning away to the sides
+  vec2 tooth = away < 11.5 ? vec2(0.0, 11.5) : away < 20.5 ? vec2(11.5, 20.5) : away < 28.0 ? vec2(20.5, 28.0) : vec2(28.0, 34.0);
+  float middle = (tooth.x + tooth.y) * 0.5, halfWidth = (tooth.y - tooth.x) * 0.5;
+  float u = (away - middle) / halfWidth;      // -1..1 across the tooth
+  float size = away < 11.5 ? 7.4 : away < 20.5 ? 6.5 : away < 28.0 ? 6.9 : 5.6;
+  float end = size - 1.3 * u * u * u * u;     // rounded corners
+
+  vec3 throat = mix(vec3(0.13, 0.03, 0.03), vec3(0.50, 0.17, 0.16), smoothstep(gap * 0.5, gap, depth) * 0.8); // tongue
+  vec3 enamel = vec3(${lips.enamel.map(num).join(", ")});
+  enamel *= 1.0 - 0.10 * u * u;                                         // each tooth is round
+  enamel *= 1.0 - vec3(0.10, 0.14, 0.16) * smoothstep(0.7, 1.0, abs(u)) * smoothstep(3.0, 7.0, gap); // the line between two teeth
+  enamel *= mix(vec3(0.50, 0.30, 0.26), vec3(1.0), smoothstep(0.0, 3.5, depth)); // warm shadow of the upper lip
+  enamel *= mix(vec3(1.0), vec3(0.42, 0.28, 0.24), smoothstep(8.0, 30.0, away)); // less light towards the corners
+  enamel = mix(enamel, enamel * vec3(0.90, 0.91, 0.93), smoothstep(end - 2.0, end, depth)); // thin, cooler tips
+  float teeth = (1.0 - smoothstep(end - 0.5, end + 0.5, depth)) * (1.0 - smoothstep(22.0, 32.0, away));
+  teeth *= smoothstep(1.2, 4.5, gap);         // barely parted lips show only shadow, not a white strip
+  return mix(throat, enamel, teeth);
 }
 
 void main() {
@@ -199,7 +227,7 @@ void main() {
   p.y -= open * 5.0 * near(p, ${spot(chin)});
 
   float across = clamp((p.x - ${num(lips.start)}) / ${num(lips.width)}, 0.0, 1.0);
-  float seam = ${num(lips.seam)} + ${num(lips.seamSlope)} * across;
+  float seam = ${num(lips.seam)} + ${num(lips.seamSlope)} * across + ${num(lips.seamSag)} * 4.0 * across * (1.0 - across);
   float gap = open * 17.0 * pow(4.0 * across * (1.0 - across), 0.75);
   float below = p.y - seam;
   float depth = below;                        // position inside the open mouth
@@ -211,17 +239,12 @@ void main() {
   p = moveEye(p, ${lids(eyes.left)}, ${vec(eyes.left.iris)}, eyeL, lidL.y);
 
   vec3 color = paint(p);
-  color = closeLid(color, onFace, ${lids(eyes.right)}, eyeR.z);
-  color = closeLid(color, onFace, ${lids(eyes.left)}, eyeL.z);
+  color = closeLid(color, onFace, ${lids(eyes.right)}, eyeR.z, ${num(eyes.right.lidRise)}, ${num(eyes.right.lidCurve)});
+  color = closeLid(color, onFace, ${lids(eyes.left)}, eyeL.z, ${num(eyes.left.lidRise)}, ${num(eyes.left.lidCurve)});
 
   if (gap > 0.3) {
     float inside = smoothstep(0.0, 1.0, depth) * (1.0 - smoothstep(gap - 1.0, gap, depth));
-    vec3 mouth = mix(vec3(0.25, 0.05, 0.05), vec3(0.62, 0.2, 0.18), smoothstep(gap * 0.55, gap, depth) * 0.7);
-    float teethEnd = min(gap * 0.62, 6.0) * smoothstep(0.08, 0.3, across) * smoothstep(0.96, 0.75, across);
-    float teeth = 1.0 - smoothstep(teethEnd - 1.0, teethEnd, depth);
-    vec3 enamel = vec3(0.88, 0.72, 0.6) * (0.7 + 0.3 * smoothstep(0.0, 2.5, depth)) * (0.72 + 0.28 * sin(across * 3.1416));
-    mouth = mix(mouth, enamel, teeth * step(0.5, teethEnd));
-    color = mix(color, mouth, inside);
+    color = mix(color, paintMouth(p.x - ${num(lips.toothLine)}, depth, gap), inside);
   }
 
   float cheeks = near(p, ${spot(cheeks.right.blush)}) + near(p, ${spot(cheeks.left.blush)});

@@ -1,3 +1,4 @@
+import { backdropOf } from "../../characters/index.js";
 import { useAuth } from "../auth/AuthProvider.jsx";
 import Avatar from "../avatar/Avatar.jsx";
 import { useVoiceChat } from "../voice/useVoiceChat.js";
@@ -21,8 +22,8 @@ export default function CallPage({ character }) {
   return (
     <main className="app">
       <section className="call">
-        <div className="room" aria-hidden="true" />
-        <Avatar character={character} emotion={emotion} speaking={speaking} pose={face} />
+        <div className="room" style={{ background: backdropOf(character) }} aria-hidden="true" />
+        <Avatar character={character} emotion={emotion} speaking={speaking} mouth={v.mouth} pose={face} />
 
         <header className="call-top">
           <strong>{character.name}</strong>

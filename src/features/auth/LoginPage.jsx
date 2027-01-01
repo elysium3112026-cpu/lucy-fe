@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { backdropOf } from "../../characters/index.js";
 import Avatar from "../avatar/Avatar.jsx";
 import { useAuth } from "./AuthProvider.jsx";
 import "./login.css";
@@ -30,7 +31,7 @@ export default function LoginPage({ character }) {
   const watch = (name) => ({ onFocus: () => setFocus(name), onBlur: () => setFocus(null) });
 
   return (
-    <main className={`login${welcome ? " login-done" : ""}`}>
+    <main className={`login${welcome ? " login-done" : ""}`} style={{ background: backdropOf(character) }}>
       <div className="login-stage">
         <Avatar character={character} emotion={welcome ? "HAPPY" : "IDLE"} pose={pose} />
       </div>

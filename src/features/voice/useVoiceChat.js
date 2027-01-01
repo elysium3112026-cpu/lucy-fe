@@ -190,5 +190,7 @@ export function useVoiceChat(character) {
 
   useEffect(() => stop, [stop]);
 
-  return { status, agentState, transcript, reply, error, start, stop };
+  const mouth = useCallback(() => sessionRef.current?.speaker.mouth() ?? null, []);
+
+  return { status, agentState, transcript, reply, error, mouth, start, stop };
 }

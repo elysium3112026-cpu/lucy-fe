@@ -50,10 +50,12 @@ Real authentication goes in `src/features/auth/AuthProvider.jsx`.
 
 ## Characters and outfits
 
-There is one character, Lucy, with one outfit. There is no screen for choosing yet.
+There is one character, Lucy, with two looks: `fresh` (the default) and `classic`. There is no screen for choosing yet;
+change `defaultOutfit` in `src/characters/lucy/index.js`.
 
-- **Outfit:** add the picture to the character's folder and to `outfits` in its `index.js`. It must have the same
-  size, pose and face position as the others, because they share one `rig.js`.
+- **Outfit:** add the picture to the character's folder and an entry to `outfits` in its `index.js`, with the `backdrop`
+  that continues the wall behind her. If the size, pose and face position are the same as in another picture, use that
+  picture's rig; otherwise measure a new one.
 - **Character:** copy `src/characters/lucy/`, change the name, voice and pictures, measure the features of the new
   picture in `rig.js`, and add it to `src/characters/index.js`. Add her `id` and Kokoro voice to `voice.characters`
   in the config of `lucy-core`.
