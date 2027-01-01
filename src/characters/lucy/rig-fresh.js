@@ -56,6 +56,8 @@ export const rigFresh = {
     seam: 319.6,
     seamSlope: -6,
     seamSag: 5.2,
+    toothLine: 226.5,
+    enamel: [0.91, 0.82, 0.73],
   },
   chin: spot(230, 372, 60, 26),
 };

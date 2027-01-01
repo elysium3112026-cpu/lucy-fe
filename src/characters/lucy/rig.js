@@ -61,6 +61,8 @@ export const rig = {
     seam: 317.5, // y of the line between the lips at `start`
     seamSlope: 0.9, // how much lower it is at the other end
     seamSag: 0, // how much lower its middle is than a straight line
+    toothLine: 314, // x of the line between the two front teeth
+    enamel: [0.88, 0.74, 0.62], // colour of the teeth, in the light of the picture
   },
   chin: spot(319, 368, 60, 26),
 };

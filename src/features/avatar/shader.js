@@ -174,6 +174,29 @@ vec3 closeLid(vec3 color, vec2 p, vec2 outer, vec2 inner, float up, float down, 
   return mix(color, vec3(0.15, 0.05, 0.04), lash * amount * 0.85);
 }
 
+// The inside of the open mouth. x: distance from the line between the front teeth; depth: below the upper lip.
+// The teeth belong to the upper jaw, so they keep their size and the lips only uncover them.
+vec3 paintMouth(float x, float depth, float gap) {
+  float away = abs(x);
+  // the edges of the tooth at this place: two front teeth, then narrower ones, turning away to the sides
+  vec2 tooth = away < 11.5 ? vec2(0.0, 11.5) : away < 20.5 ? vec2(11.5, 20.5) : away < 28.0 ? vec2(20.5, 28.0) : vec2(28.0, 34.0);
+  float middle = (tooth.x + tooth.y) * 0.5, halfWidth = (tooth.y - tooth.x) * 0.5;
+  float u = (away - middle) / halfWidth;      // -1..1 across the tooth
+  float size = away < 11.5 ? 7.4 : away < 20.5 ? 6.5 : away < 28.0 ? 6.9 : 5.6;
+  float end = size - 1.3 * u * u * u * u;     // rounded corners
+
+  vec3 throat = mix(vec3(0.13, 0.03, 0.03), vec3(0.50, 0.17, 0.16), smoothstep(gap * 0.5, gap, depth) * 0.8); // tongue
+  vec3 enamel = vec3(${lips.enamel.map(num).join(", ")});
+  enamel *= 1.0 - 0.10 * u * u;                                         // each tooth is round
+  enamel *= 1.0 - vec3(0.10, 0.14, 0.16) * smoothstep(0.7, 1.0, abs(u)) * smoothstep(3.0, 7.0, gap); // the line between two teeth
+  enamel *= mix(vec3(0.50, 0.30, 0.26), vec3(1.0), smoothstep(0.0, 3.5, depth)); // warm shadow of the upper lip
+  enamel *= mix(vec3(1.0), vec3(0.42, 0.28, 0.24), smoothstep(8.0, 30.0, away)); // less light towards the corners
+  enamel = mix(enamel, enamel * vec3(0.90, 0.91, 0.93), smoothstep(end - 2.0, end, depth)); // thin, cooler tips
+  float teeth = (1.0 - smoothstep(end - 0.5, end + 0.5, depth)) * (1.0 - smoothstep(22.0, 32.0, away));
+  teeth *= smoothstep(1.2, 4.5, gap);         // barely parted lips show only shadow, not a white strip
+  return mix(throat, enamel, teeth);
+}
+
 void main() {
   vec2 p = vec2(gl_FragCoord.x, screen.y - gl_FragCoord.y) / screen * SIZE;
   p = SIZE * 0.5 + (p - SIZE * 0.5) * 0.955;  // slightly enlarged, so no edge shows when she moves
@@ -221,12 +244,7 @@ void main() {
 
   if (gap > 0.3) {
     float inside = smoothstep(0.0, 1.0, depth) * (1.0 - smoothstep(gap - 1.0, gap, depth));
-    vec3 mouth = mix(vec3(0.25, 0.05, 0.05), vec3(0.62, 0.2, 0.18), smoothstep(gap * 0.55, gap, depth) * 0.7);
-    float teethEnd = min(gap * 0.62, 6.0) * smoothstep(0.08, 0.3, across) * smoothstep(0.96, 0.75, across);
-    float teeth = 1.0 - smoothstep(teethEnd - 1.0, teethEnd, depth);
-    vec3 enamel = vec3(0.88, 0.72, 0.6) * (0.7 + 0.3 * smoothstep(0.0, 2.5, depth)) * (0.72 + 0.28 * sin(across * 3.1416));
-    mouth = mix(mouth, enamel, teeth * step(0.5, teethEnd));
-    color = mix(color, mouth, inside);
+    color = mix(color, paintMouth(p.x - ${num(lips.toothLine)}, depth, gap), inside);
   }
 
   float cheeks = near(p, ${spot(cheeks.right.blush)}) + near(p, ${spot(cheeks.left.blush)});

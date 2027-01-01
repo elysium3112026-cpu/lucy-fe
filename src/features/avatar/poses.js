@@ -29,7 +29,7 @@ const brows = (brow) => ({ leftBrow: brow, rightBrow: brow });
 export const POSES = {
   LISTENING: { head: { roll: 2, yaw: 0.15 }, ...eyes({ open: 1.05 }), ...brows({ raise: 0.25 }), lips: { smile: 0.3 } },
   THINKING: { head: { roll: -2, yaw: -0.4, pitch: 0.4 }, ...eyes({ x: 0.7, y: -0.6, open: 1 }), leftBrow: { raise: 0.7 }, rightBrow: { raise: 0.2 }, lips: { width: 0.9, smile: -0.1, pucker: 0.4 } },
-  HAPPY: { head: { roll: 1.5 }, ...eyes({ open: 0.84, squint: 0.5, pupil: 0.65 }), ...brows({ raise: 0.3, curve: 0.3 }), cheeks: { raise: 0.7 }, lips: { open: 0.22, width: 1.2, smile: 1 }, blush: 0.6 },
+  HAPPY: { head: { roll: 1.5 }, ...eyes({ open: 0.84, squint: 0.5, pupil: 0.65 }), ...brows({ raise: 0.3, curve: 0.3 }), cheeks: { raise: 0.7 }, lips: { width: 1.15, smile: 1 }, blush: 0.6 },
   EXCITED: { head: { pitch: 0.4 }, body: { lift: 0.6 }, ...eyes({ open: 1.12, pupil: 0.9 }), ...brows({ raise: 0.9, curve: 0.5 }), cheeks: { raise: 0.6 }, lips: { open: 0.5, width: 1.2, smile: 1 }, blush: 0.7 },
   CURIOUS: { head: { roll: 3.5, yaw: 0.4 }, ...eyes({ open: 1.12, pupil: 0.75 }), leftBrow: { raise: 1, curve: 0.6 }, rightBrow: { raise: 0.3 }, lips: { smile: 0.2 } },
   SURPRISED: { head: { pitch: 0.4 }, body: { lift: 0.8 }, ...eyes({ open: 1.2, pupil: 0.2 }), ...brows({ raise: 1, curve: 0.8 }), lips: { open: 0.55, width: 0.8, smile: 0, pucker: 0.5 } },
@@ -99,5 +99,17 @@ export function approach(current, target, rate) {
     const k = rate(part);
     if (typeof value === "number") current[part] += (value - current[part]) * k;
     else for (const key of Object.keys(value)) current[part][key] += (value[key] - current[part][key]) * k;
+  }
+}
+
+// Like approach for one part, but it also gathers and loses speed gradually, without overshooting.
+// `speeds` keeps how fast each number is moving between calls.
+export function glide(current, target, speeds, rate, seconds) {
+  const fade = Math.exp(-rate * seconds);
+  for (const [key, goal] of Object.entries(target)) {
+    const away = current[key] - goal;
+    const push = ((speeds[key] ?? 0) + rate * away) * seconds;
+    speeds[key] = ((speeds[key] ?? 0) - rate * push) * fade;
+    current[key] = goal + (away + push) * fade;
   }
 }

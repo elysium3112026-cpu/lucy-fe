@@ -23,7 +23,7 @@ export default function CallPage({ character }) {
     <main className="app">
       <section className="call">
         <div className="room" style={{ background: backdropOf(character) }} aria-hidden="true" />
-        <Avatar character={character} emotion={emotion} speaking={speaking} pose={face} />
+        <Avatar character={character} emotion={emotion} speaking={speaking} mouth={v.mouth} pose={face} />
 
         <header className="call-top">
           <strong>{character.name}</strong>
