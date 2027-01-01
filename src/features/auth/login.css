@@ -2,21 +2,15 @@
 .login { --ink:#170d0a; --saffron:#ff9d1c; --cream:#fff1d6; --muted:#c9a98a; display:flex; height:100vh; height:100dvh; overflow:hidden; }
 .login-stage { position:relative; flex:1; min-width:0; }
 .login-panel { flex:0 0 min(46%,560px); display:flex; align-items:center; justify-content:center; padding:32px; overflow-y:auto; background:radial-gradient(120% 70% at 100% 100%,#6d1420,transparent 70%),var(--ink); color:var(--cream); clip-path:polygon(72px 0,100% 0,100% 100%,0 100%); transition:transform .8s cubic-bezier(.7,0,.2,1) .3s; }
-.login-panel form { width:100%; max-width:340px; margin:auto 0 auto 40px; display:flex; flex-direction:column; }
+.login-content { width:100%; max-width:340px; margin:auto 0 auto 40px; display:flex; flex-direction:column; }
 .login h1 { margin:0; font-size:clamp(32px,4vw,46px); line-height:1.05; letter-spacing:-.03em; font-weight:750; text-wrap:balance; }
 .login-lead { margin:12px 0 32px; font-size:16px; color:var(--muted); }
-.login label { margin-bottom:6px; font-size:14px; font-weight:600; }
-.login input { width:100%; margin-bottom:20px; padding:13px 14px; font:inherit; font-size:16px; color:var(--cream); background:rgba(255,241,214,.07); border:1px solid rgba(255,241,214,.28); border-radius:10px; outline:none; transition:border-color .2s,box-shadow .2s; }
-.login input::placeholder { color:#a58a72; }
-.login input:focus { border-color:var(--saffron); box-shadow:0 0 0 3px rgba(255,157,28,.28); }
-.login-password { position:relative; }
-.login-password input { padding-right:72px; }
-.login-password button { position:absolute; top:5px; right:5px; padding:9px 12px; font-size:14px; border-radius:7px; background:none; color:var(--saffron); }
-.login-submit { margin-top:8px; padding:15px; font-size:16px; border-radius:10px; background:var(--saffron); color:var(--ink); transition:background .2s,transform .1s; }
-.login-submit:hover { background:#ffb54d; }
-.login-submit:active { transform:translateY(1px); }
+.login-google { color-scheme:light; min-height:44px; } /* a dark scheme would put a white box behind Google's iframe */
+.login-google[hidden] { display:none; }
+.login-error { margin:-16px 0 16px; color:#ffb3b3; }
+.login-retry { padding:15px; font-size:16px; border-radius:10px; background:var(--saffron); color:var(--ink); }
+.login-retry:hover { background:#ffb54d; }
 .login button:focus-visible { outline:3px solid var(--cream); outline-offset:2px; }
-.login-note { margin:18px 0 0; font-size:13px; color:var(--muted); }
 .login-done .login-panel { transform:translateX(100%); }
 
 @media (max-width:760px) {
@@ -24,9 +18,13 @@
   .login-stage { flex:1 1 40%; min-height:220px; overflow:hidden; container-type:size; }
   .login-stage .avatar { top:0; bottom:auto; width:max(100cqw,100cqh * var(--ratio)); height:auto; } /* fills the stage */
   .login-panel { flex:0 0 auto; padding:52px 24px 24px; clip-path:polygon(0 32px,100% 0,100% 100%,0 100%); margin-top:-32px; }
-  .login-panel form { margin:0 auto; }
+  .login-content { margin:0 auto; }
   .login-lead { margin:8px 0 20px; }
-  .login input { margin-bottom:14px; }
   .login-done .login-panel { transform:translateY(100%); }
 }
 @media (prefers-reduced-motion:reduce) { .login-panel { transition:none; } }
+
+/* While the session is being restored. */
+.splash { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; height:100vh; height:100dvh; padding:24px; text-align:center; }
+.splash p { margin:0; }
+.splash button { background:#22a35a; }

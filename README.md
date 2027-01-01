@@ -12,12 +12,15 @@ If a sentence has no audio (the voice model is missing on the server, or it fail
 ## Run
 
 ```bash
-# backend (separate terminal)
-cd ../core && uv run --env-file .env python -m lucy.main
+# backend (separate terminals); each one's setup and env vars are in the core repo
+cd ../core/lucy && uv run --env-file .env python -m lucy.main               # lucy-core, port 8000
+cd ../core/gatekeeper && uv run --env-file .env python -m gatekeeper.main   # sign-in, port 8001
 
 npm install
 npm run dev        # http://localhost:5173
 ```
+
+Open it as `http://localhost:5173`, not `127.0.0.1`: Google sign-in and the backend allow that address.
 
 Set `VITE_LUCY_API_URL` in `.env` to use another backend.
 
@@ -29,12 +32,12 @@ the stream from web addresses listed by name in its `server.allowed_origins`; `*
 ```
 src/
   main.jsx            starts the app
-  app/                App.jsx picks the screen; base.css has the shared styles
+  app/                App.jsx picks the screen; base.css, the API address and the fetch helper
   characters/         who you can talk to, as data only
     index.js          the list, and the default
     lucy/             name, voice, outfits, pictures and rig.js (where her features are)
   features/
-    auth/             sign in and out: AuthProvider (useAuth), LoginPage, session
+    auth/             Google sign-in, the session and tokens, the account menu
     call/             the call screen
     voice/            speech recognition, the stream, playing the reply
     avatar/           draws and animates any character
@@ -43,10 +46,18 @@ src/
 
 Each feature keeps its own styles and constants. Features get the character as a prop and do not import one by name.
 
-## Login
+## Sign in
 
-A placeholder: any email and password open the call screen, nothing is sent or stored, and it protects nothing.
-Real authentication goes in `src/features/auth/AuthProvider.jsx`.
+"Continue with Google" is the only way in; the first sign-in creates the account. The page calls the auth service
+on its own address, under `/auth/v1` (the Vite proxy in development, Caddy in production), so there is no CORS and
+nothing to set in `.env`: the Google client id comes from `GET /auth/v1/config`. The address of the site must be an
+authorised JavaScript origin of that client in Google Cloud.
+
+- The access token is kept in memory only. The refresh token is an HttpOnly cookie that changes on every use, and
+  reusing an old one signs the user out, so tabs take turns to refresh (`navigator.locks`).
+- The stream sends the access token in `session.start`. On close code `4001` it refreshes and reconnects.
+- The account button on the call screen has **Sign out** and **Delete my account**. Deleting removes the saved
+  conversations (`DELETE /v1/me/data` on lucy-core) and then the account (`DELETE /auth/v1/me`).
 
 ## Characters and outfits
 

@@ -12,5 +12,3 @@
 .err { color:#ffb3b3; }
 .start { background:#22a35a; }
 .end { background:#d93a45; }
-.sign-out { position:absolute; top:16px; right:16px; padding:8px 16px; font-size:13px; background:rgba(20,13,11,.55); }
-.sign-out:hover { background:rgba(20,13,11,.8); }
