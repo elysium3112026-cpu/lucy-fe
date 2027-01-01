@@ -1,5 +1,5 @@
-/* Login: Lucy against her wall, and a dark panel in the colours of her clothes. */
-.login { --ink:#170d0a; --saffron:#ff9d1c; --cream:#fff1d6; --muted:#c9a98a; display:flex; height:100vh; height:100dvh; overflow:hidden; background:linear-gradient(90deg,#c98a34,#dc9f42 20%,#ecd25a 60%,#e5bd4c); }
+/* Login: the character against her wall, and a dark panel. */
+.login { --ink:#170d0a; --saffron:#ff9d1c; --cream:#fff1d6; --muted:#c9a98a; display:flex; height:100vh; height:100dvh; overflow:hidden; }
 .login-stage { position:relative; flex:1; min-width:0; }
 .login-panel { flex:0 0 min(46%,560px); display:flex; align-items:center; justify-content:center; padding:32px; overflow-y:auto; background:radial-gradient(120% 70% at 100% 100%,#6d1420,transparent 70%),var(--ink); color:var(--cream); clip-path:polygon(72px 0,100% 0,100% 100%,0 100%); transition:transform .8s cubic-bezier(.7,0,.2,1) .3s; }
 .login-panel form { width:100%; max-width:340px; margin:auto 0 auto 40px; display:flex; flex-direction:column; }
@@ -21,8 +21,8 @@
 
 @media (max-width:760px) {
   .login { flex-direction:column; }
-  .login-stage { flex:1 1 40%; min-height:220px; overflow:hidden; }
-  .login-stage .avatar { top:0; bottom:auto; width:100%; height:auto; }
+  .login-stage { flex:1 1 40%; min-height:220px; overflow:hidden; container-type:size; }
+  .login-stage .avatar { top:0; bottom:auto; width:max(100cqw,100cqh * var(--ratio)); height:auto; } /* fills the stage */
   .login-panel { flex:0 0 auto; padding:52px 24px 24px; clip-path:polygon(0 32px,100% 0,100% 100%,0 100%); margin-top:-32px; }
   .login-panel form { margin:0 auto; }
   .login-lead { margin:8px 0 20px; }

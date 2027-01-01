@@ -10,8 +10,7 @@ const SPEED = { lips: 18, leftEye: 24, rightEye: 24, head: 2.6, body: 1.6 }; // 
 // `emotion` picks a preset pose; `pose` (see poses.js) overrides any part of it.
 // `still` holds the pose without blinking or moving, for tuning.
 export default function Avatar({ character, outfit = character.defaultOutfit, emotion = "IDLE", speaking = false, pose = null, still = false }) {
-  const { rig } = character;
-  const portraitUrl = character.outfits[outfit];
+  const { portrait: portraitUrl, rig } = character.outfits[outfit];
   const canvasRef = useRef(null);
   const wanted = useRef(null);
   wanted.current = { emotion, speaking, pose, still };
@@ -59,7 +58,7 @@ export default function Avatar({ character, outfit = character.defaultOutfit, em
     <canvas
       ref={canvasRef}
       className="avatar"
-      style={{ aspectRatio: `${rig.size[0]} / ${rig.size[1]}`, backgroundImage: `url(${portraitUrl})` }}
+      style={{ "--ratio": rig.size[0] / rig.size[1], backgroundImage: `url(${portraitUrl})` }}
       role="img"
       aria-label={`${character.name}, ${emotion.toLowerCase()}`}
     />

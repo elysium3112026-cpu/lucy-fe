@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { backdropOf } from "../../characters/index.js";
 import Avatar from "../avatar/Avatar.jsx";
 import { completePose, LIMITS, POSES } from "../avatar/poses.js";
 import "./lab.css";
@@ -27,7 +28,7 @@ export default function FaceLab({ character }) {
 
   return (
     <main className="lab">
-      <section className="lab-stage">
+      <section className="lab-stage" style={{ background: backdropOf(character) }}>
         <Avatar character={character} emotion={emotion} pose={pose} still={still} speaking={speaking} />
       </section>
       <section className="lab-panel">

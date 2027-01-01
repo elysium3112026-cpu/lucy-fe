@@ -64,7 +64,7 @@ vec3 paint(vec2 p) {
 // An uneven breeze: waves that run down the hair, stronger in gusts.
 float breeze(float along, float seed) {
   float gust = 0.65 + 0.35 * sin(time * 0.43 + seed) * sin(time * 0.71 + seed * 2.0);
-  return gust * (sin(along * 0.030 - time * 1.7 + seed) + 0.55 * sin(along * 0.061 - time * 2.9 + seed * 1.7)
+  return ${num(hair.breeze)} * gust * (sin(along * 0.030 - time * 1.7 + seed) + 0.55 * sin(along * 0.061 - time * 2.9 + seed * 1.7)
     + 0.3 * sin(along * 0.11 - time * 4.3 + seed * 2.3));
 }
 
@@ -147,7 +147,7 @@ vec2 moveEye(vec2 p, vec2 outer, vec2 inner, float up, float down, vec2 iris, ve
 }
 
 // The lid of a closing eye: skin blended from above and below the eye, with lashes on its edge.
-vec3 closeLid(vec3 color, vec2 p, vec2 outer, vec2 inner, float up, float down, float open) {
+vec3 closeLid(vec3 color, vec2 p, vec2 outer, vec2 inner, float up, float down, float open, float rise, float curve) {
   float t = (p.x - outer.x) / (inner.x - outer.x);
   float amount = smoothstep(0.2, 0.5, 1.0 - open);
   if (t <= 0.0 || t >= 1.0 || amount == 0.0) return color;
@@ -156,13 +156,18 @@ vec3 closeLid(vec3 color, vec2 p, vec2 outer, vec2 inner, float up, float down, 
   float upper = line - up * bulge;
   float lower = line + (down + 1.5) * bulge;
   float edge = mix(upper + (lower - upper) * 0.24, lower, 1.0 - open);
-  float top = upper - 1.5 * bulge;
+  float top = line - (up + rise) * pow(bulge, curve);
   float v = clamp((p.y - top) / max(edge - top, 0.01), 0.0, 1.0);
   vec2 above = vec2(p.x, line - up - 5.0);    // clear of the painted fold and lashes
-  vec3 lidSkin = (paint(above - vec2(4.0, 0.0)) + paint(above) + paint(above + vec2(4.0, 0.0))) / 3.0;
-  vec3 skin = mix(lidSkin, paint(vec2(p.x, lower + 6.0)), v);
+  vec3 lidSkin = vec3(0.0);                   // averaged widely, so single hairs leave no streaks
+  for (int i = -3; i <= 3; i++) lidSkin += paint(above + vec2(float(i) * 2.7, 0.0)) + paint(above + vec2(float(i) * 2.7 + 1.3, -2.0));
+  lidSkin /= 14.0;
+  vec3 lowSkin = vec3(0.0);
+  for (int i = -3; i <= 3; i++) lowSkin += paint(vec2(p.x + float(i) * 2.7, lower + 6.0)) + paint(vec2(p.x + float(i) * 2.7 + 1.3, lower + 8.0));
+  lowSkin /= 14.0;
+  vec3 skin = mix(lidSkin, lowSkin, v);
   skin *= 0.93 + 0.13 * sin(v * 3.1416);
-  float cover = smoothstep(top - 0.8, top + 1.2, p.y) * (1.0 - smoothstep(edge - 0.3, edge + 0.7, p.y));
+  float cover = smoothstep(top - 0.8, top + rise * 0.8, p.y) * (1.0 - smoothstep(edge - 0.3, edge + 0.7, p.y));
   color = mix(color, skin, cover * amount * smoothstep(0.0, 0.12, bulge));
   float thick = mix(2.0, 0.9, t) * smoothstep(0.0, 0.35, bulge);
   float lash = 1.0 - smoothstep(thick * 0.45, thick, abs(p.y - edge));
@@ -199,7 +204,7 @@ void main() {
   p.y -= open * 5.0 * near(p, ${spot(chin)});
 
   float across = clamp((p.x - ${num(lips.start)}) / ${num(lips.width)}, 0.0, 1.0);
-  float seam = ${num(lips.seam)} + ${num(lips.seamSlope)} * across;
+  float seam = ${num(lips.seam)} + ${num(lips.seamSlope)} * across + ${num(lips.seamSag)} * 4.0 * across * (1.0 - across);
   float gap = open * 17.0 * pow(4.0 * across * (1.0 - across), 0.75);
   float below = p.y - seam;
   float depth = below;                        // position inside the open mouth
@@ -211,8 +216,8 @@ void main() {
   p = moveEye(p, ${lids(eyes.left)}, ${vec(eyes.left.iris)}, eyeL, lidL.y);
 
   vec3 color = paint(p);
-  color = closeLid(color, onFace, ${lids(eyes.right)}, eyeR.z);
-  color = closeLid(color, onFace, ${lids(eyes.left)}, eyeL.z);
+  color = closeLid(color, onFace, ${lids(eyes.right)}, eyeR.z, ${num(eyes.right.lidRise)}, ${num(eyes.right.lidCurve)});
+  color = closeLid(color, onFace, ${lids(eyes.left)}, eyeL.z, ${num(eyes.left.lidRise)}, ${num(eyes.left.lidCurve)});
 
   if (gap > 0.3) {
     float inside = smoothstep(0.0, 1.0, depth) * (1.0 - smoothstep(gap - 1.0, gap, depth));
