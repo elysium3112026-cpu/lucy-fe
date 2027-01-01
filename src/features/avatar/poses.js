@@ -1,4 +1,4 @@
-// A pose is every number the face is drawn from. "left" and "right" are Lucy's own sides, so her
+// A pose is every number the face is drawn from. "left" and "right" are the character's own sides, so the
 // left eye is on the right of the screen. A partial pose is completed from NEUTRAL.
 //
 // head:  yaw, pitch -1..1 (to her left, up); roll in degrees

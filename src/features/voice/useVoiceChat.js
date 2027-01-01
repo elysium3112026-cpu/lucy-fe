@@ -1,26 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ERROR_MESSAGES, SPEECH_LANGUAGE, STREAM_URL, USER_ID_KEY, VOICE_NAMES, VOICE_PITCH } from "./constants.js";
+import { ERROR_MESSAGES, SPEECH_LANGUAGE, STREAM_URL } from "./constants.js";
 import { readPose } from "../avatar/poses.js";
+import { createSpeaker } from "./speaker.js";
 import { createStreamClient } from "./streamClient.js";
+import { userId } from "./userId.js";
 
-// A random id kept by the browser, so Lucy remembers this visitor.
-function userId() {
-  let id = localStorage.getItem(USER_ID_KEY);
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem(USER_ID_KEY, id);
-  }
-  return id;
-}
-
-function lucyVoice() {
-  const voices = window.speechSynthesis.getVoices?.() ?? [];
-  return VOICE_NAMES.map((name) => voices.find((v) => v.name.startsWith(name))).find(Boolean);
-}
-
-// Takes turns: listen for one sentence, send its text over /v1/stream, speak the reply sentence
+// Takes turns: listen for one sentence, send its text over /v1/stream/fe, speak the reply sentence
 // by sentence as it arrives, listen again. The mic is off while Lucy speaks, so she doesn't hear herself.
-export function useVoiceChat() {
+// A change of character applies from the next call.
+export function useVoiceChat(character) {
   const [status, setStatus] = useState("off"); // off | on
   const [agentState, setAgentState] = useState(""); // connecting | listening | thinking | speaking
   const [transcript, setTranscript] = useState("");
@@ -32,15 +20,15 @@ export function useVoiceChat() {
     const session = sessionRef.current;
     sessionRef.current = null;
     if (session) {
-      const { turn, client, recognition } = session;
+      const { turn, client, recognition, speaker } = session;
       if (turn) {
         if (!turn.ended) client.send({ type: "cancel", turn_id: turn.id });
         client.send({ type: "spoken", turn_id: turn.id, count: turn.said });
       }
       client.close();
       recognition?.abort();
+      speaker.stop();
     }
-    window.speechSynthesis?.cancel();
     setStatus("off");
     setAgentState("");
   }, []);
@@ -53,8 +41,8 @@ export function useVoiceChat() {
         setError("This browser has no speech support. Try Chrome or Safari.");
         return;
       }
-      // turn: { id, text, sentences, next, said, speaking, ended }
-      const session = { client: null, recognition: null, turn: null, utterance: null };
+      // turn: { id, text, sentences, audio, next, said, speaking, ended }; sentences and audio go together
+      const session = { client: null, recognition: null, turn: null, speaker: createSpeaker(character.voice) };
       sessionRef.current = session;
       const active = () => sessionRef.current === session;
       const fail = (message) => {
@@ -103,7 +91,7 @@ export function useVoiceChat() {
       };
 
       const ask = (id, text) => {
-        session.turn = { id, text, sentences: [], next: 0, said: 0, speaking: false, ended: false };
+        session.turn = { id, text, sentences: [], audio: [], next: 0, said: 0, speaking: false, ended: false };
         setError("");
         setAgentState("thinking");
         // If the connection is down, onReady sends it.
@@ -115,23 +103,15 @@ export function useVoiceChat() {
         const turn = session.turn;
         if (!turn || turn.speaking) return;
         if (turn.next < turn.sentences.length) {
-          const utterance = new SpeechSynthesisUtterance(turn.sentences[turn.next++]);
-          utterance.lang = SPEECH_LANGUAGE;
-          const voice = lucyVoice();
-          if (voice) utterance.voice = voice;
-          utterance.pitch = VOICE_PITCH;
-          session.utterance = utterance; // keeps it alive until onend fires
-          const after = (said) => () => {
-            if (!active() || session.turn !== turn) return;
-            turn.said += said;
-            turn.speaking = false;
-            speakNext();
-          };
-          utterance.onend = after(1);
-          utterance.onerror = after(0);
+          const index = turn.next++;
           turn.speaking = true;
           setAgentState("speaking");
-          window.speechSynthesis.speak(utterance);
+          session.speaker.say(turn.sentences[index], turn.audio[index], (said) => {
+            if (!active() || session.turn !== turn) return;
+            if (said) turn.said += 1;
+            turn.speaking = false;
+            speakNext();
+          });
         } else if (turn.ended) {
           session.client.send({ type: "spoken", turn_id: turn.id, count: turn.said });
           session.turn = null;
@@ -156,6 +136,7 @@ export function useVoiceChat() {
           case "reply.sentence":
             if (message.index !== turn.sentences.length) return; // already have it (replayed)
             turn.sentences.push(message.text);
+            turn.audio.push(message.audio);
             setReply((previous) => ({ ...previous, response: turn.sentences.join(" ") }));
             break;
           case "reply.done":
@@ -194,10 +175,9 @@ export function useVoiceChat() {
       setError("");
       setStatus("on");
       setAgentState("connecting");
-      // Some browsers only allow speech later if the first call comes from a click.
-      window.speechSynthesis.speak(new SpeechSynthesisUtterance(""));
+      session.speaker.unlock();
       session.client = createStreamClient({
-        url: STREAM_URL,
+        url: `${STREAM_URL}?character=${encodeURIComponent(character.id)}`,
         robotId: userId(),
         onReady,
         onMessage,
@@ -205,7 +185,7 @@ export function useVoiceChat() {
         onClosed: fail,
       });
     },
-    [stop],
+    [stop, character],
   );
 
   useEffect(() => stop, [stop]);

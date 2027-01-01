@@ -1,17 +1,20 @@
 // Bends the portrait in real time. For every pixel on screen the shader works out which pixel of
-// the picture belongs there. Positions are in a 557 x 740 space over src/assets/lucy.jpg (which has
-// PORTRAIT_SCALE times as many pixels), measured by hand: another picture needs new numbers here.
-export const PORTRAIT_WIDTH = 557;
-export const PORTRAIT_HEIGHT = 740;
-const PORTRAIT_SCALE = 2;
+// the picture belongs there. Where the features are comes from the character's rig (see src/characters).
+
+// GLSL text for a number, a point and a spot (centre and radius).
+const num = (value) => (Number.isInteger(value) ? `${value}.0` : String(value));
+const vec = ([x, y]) => `vec2(${num(x)}, ${num(y)})`;
+const spot = ({ at, radius }) => `${vec(at)}, ${vec(radius)}`;
+const brow = ({ middle, outer, inner }) => `${vec(middle)}, ${vec(outer)}, ${vec(inner)}`;
+const lids = ({ outer, inner, up, down }) => `${vec(outer)}, ${vec(inner)}, ${num(up)}, ${num(down)}`;
 
 export const VERTEX = `
 attribute vec2 corner;
 void main() { gl_Position = vec4(corner, 0.0, 1.0); }
 `;
 
-// Suffix R is Lucy's right side (left of the picture), L her left side.
-export const FRAGMENT = `
+// Suffix R is the character's right side (left of the picture), L the left side.
+export const createFragment = ({ size, scale, hair, body, head, brows, eyes, cheeks, nose, lips, chin }) => `
 precision highp float;
 uniform sampler2D portrait;
 uniform vec2 screen;
@@ -26,8 +29,8 @@ uniform float skew, wrinkle, cheekRaise;
 uniform vec4 lips;                 // open, width, smile, pucker
 uniform float blush;
 
-const vec2 SIZE = vec2(${PORTRAIT_WIDTH}.0, ${PORTRAIT_HEIGHT}.0);
-const float SCALE = ${PORTRAIT_SCALE}.0;
+const vec2 SIZE = ${vec(size)};
+const float SCALE = ${num(scale)};
 const vec2 PIXELS = SIZE * SCALE;
 
 // 1 at the centre, fading out over the radius.
@@ -67,10 +70,10 @@ float breeze(float along, float seed) {
 
 vec2 moveHair(vec2 p) {
   // the long hair on the left of the picture, kept off the face and neck
-  float limit = mix(195.0, 250.0, smoothstep(390.0, 500.0, p.y));
-  float left = near(p, vec2(120.0, 430.0), vec2(95.0, 230.0)) * (1.0 - smoothstep(limit - 50.0, limit + 15.0, p.x));
-  float right = near(p, vec2(420.0, 270.0), vec2(45.0, 150.0)) * smoothstep(382.0, 420.0, p.x);
-  float crown = near(p, vec2(290.0, 45.0), vec2(150.0, 45.0));
+  float limit = mix(${num(hair.rightEdge.top)}, ${num(hair.rightEdge.bottom)}, smoothstep(${num(hair.rightEdge.from)}, ${num(hair.rightEdge.to)}, p.y));
+  float left = near(p, ${spot(hair.right)}) * (1.0 - smoothstep(limit - 50.0, limit + 15.0, p.x));
+  float right = near(p, ${spot(hair.left)}) * smoothstep(${num(hair.leftEdge[0])}, ${num(hair.leftEdge[1])}, p.x);
+  float crown = near(p, ${spot(hair.crown)});
   float strands = p.y + p.x * 0.35;           // neighbours move a little apart
   p.x -= left * (breeze(strands, 0.0) * 6.5 + swing * 26.0);
   p.x -= right * (breeze(strands, 2.0) * 5.0 + swing * 16.0);
@@ -80,28 +83,28 @@ vec2 moveHair(vec2 p) {
 }
 
 vec2 moveBody(vec2 p) {
-  float side = (p.x - 290.0) / 270.0;
+  float side = (p.x - ${num(body.centre)}) / ${num(body.halfWidth)};
   float person = exp(-side * side * side * side);
-  p.x -= body.x * 13.0 * person * (1.0 - p.y / 900.0);  // leans from the waist
+  p.x -= body.x * 13.0 * person * (1.0 - p.y / ${num(body.waist)});  // leans from the waist
   float breath = sin(time * 1.5);
-  p.y += (breath * 2.6 + body.y * 8.0) * near(p, vec2(290.0, 560.0), vec2(300.0, 170.0));
-  p.x += (p.x - 290.0) * breath * 0.007 * near(p, vec2(290.0, 600.0), vec2(260.0, 150.0));
-  p.y -= body.x * 6.0 * (near(p, vec2(470.0, 520.0), vec2(120.0, 130.0)) - near(p, vec2(110.0, 540.0), vec2(120.0, 130.0)));
+  p.y += (breath * 2.6 + body.y * 8.0) * near(p, ${spot(body.chest)});
+  p.x += (p.x - ${num(body.centre)}) * breath * 0.007 * near(p, ${spot(body.breath)});
+  p.y -= body.x * 6.0 * (near(p, ${spot(body.leftShoulder)}) - near(p, ${spot(body.rightShoulder)}));
   return p;
 }
 
 vec2 moveHead(vec2 p) {
   // tilt around the neck, fading towards the shoulders and the wall
-  vec2 pivot = vec2(300.0, 430.0);
-  float side = (p.x - 295.0) / 250.0;
-  float weight = (1.0 - smoothstep(300.0, 520.0, p.y)) * exp(-side * side * side * side);
+  vec2 pivot = ${vec(head.pivot)};
+  float side = (p.x - ${num(head.centre)}) / ${num(head.halfWidth)};
+  float weight = (1.0 - smoothstep(${num(head.neck[0])}, ${num(head.neck[1])}, p.y)) * exp(-side * side * side * side);
   float a = -head.z * weight;
   vec2 d = p - pivot;
   p = pivot + vec2(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a));
   // turn and nod: the nearer a part is, the further it moves, which reads as depth
-  float whole = near(p, vec2(295.0, 220.0), vec2(180.0, 200.0));
-  float face = near(p, vec2(313.0, 255.0), vec2(100.0, 115.0));
-  float nose = near(p, vec2(319.0, 265.0), vec2(34.0, 42.0));
+  float whole = near(p, ${spot(head.whole)});
+  float face = near(p, ${spot(head.face)});
+  float nose = near(p, ${spot(head.nose)});
   p.x -= head.x * (13.0 * whole + 5.0 * face + 1.5 * nose);
   p.y += head.y * (8.0 * whole + 4.0 * face + 1.0 * nose);
   return p;
@@ -173,30 +176,30 @@ void main() {
   p = moveHead(p);
   p = moveHair(p);
 
-  p = moveBrow(p, vec2(271.0, 195.0), vec2(242.0, 201.0), vec2(300.0, 198.0), browR);
-  p = moveBrow(p, vec2(364.5, 198.5), vec2(387.0, 202.0), vec2(344.0, 200.0), browL);
+  p = moveBrow(p, ${brow(brows.right)}, browR);
+  p = moveBrow(p, ${brow(brows.left)}, browL);
 
   // lower lids, cheeks and nose
-  p.y += lidR.x * 6.5 * near(p, vec2(268.0, 238.0), vec2(24.0, 7.0));
-  p.y += lidL.x * 6.5 * near(p, vec2(358.0, 238.0), vec2(21.0, 7.0));
-  p.y += cheekRaise * 5.0 * (near(p, vec2(256.5, 270.0), vec2(28.0, 20.0)) + near(p, vec2(364.0, 269.0), vec2(20.0, 20.0)));
-  p.y += wrinkle * 4.0 * near(p, vec2(319.0, 268.0), vec2(22.0, 18.0));
+  p.y += lidR.x * 6.5 * near(p, ${spot(eyes.right.lowerLid)});
+  p.y += lidL.x * 6.5 * near(p, ${spot(eyes.left.lowerLid)});
+  p.y += cheekRaise * 5.0 * (near(p, ${spot(cheeks.right.raise)}) + near(p, ${spot(cheeks.left.raise)}));
+  p.y += wrinkle * 4.0 * near(p, ${spot(nose.wrinkle)});
 
   // lips: corners first, then the opening
   float open = lips.x, smile = lips.z, pucker = lips.w;
-  float cornerR = near(p, vec2(277.0, 317.0), vec2(21.0, 17.0));
-  float cornerL = near(p, vec2(347.0, 317.0), vec2(18.0, 17.0));
+  float cornerR = near(p, ${spot(lips.rightCorner)});
+  float cornerL = near(p, ${spot(lips.leftCorner)});
   float spread = (lips.y - 1.0) * 16.0 + smile * 3.0 - pucker * 8.0;
   p.x += (cornerR - cornerL * 0.8) * spread;
   p.y += (cornerR + cornerL) * smile * 5.0;
   p.x -= (cornerR + cornerL) * skew * 3.0;
   p.y += (cornerL - cornerR * 0.4) * skew * 4.5;
-  p.y += smile * 2.5 * (near(p, vec2(256.5, 284.5), vec2(29.0, 25.0)) + near(p, vec2(364.5, 281.0), vec2(20.0, 25.0)));
-  p.y -= (p.y - 318.0) * pucker * 0.22 * near(p, vec2(313.5, 318.0), vec2(26.0, 16.0));
-  p.y -= open * 5.0 * near(p, vec2(319.0, 368.0), vec2(60.0, 26.0));
+  p.y += smile * 2.5 * (near(p, ${spot(cheeks.right.smile)}) + near(p, ${spot(cheeks.left.smile)}));
+  p.y -= (p.y - ${num(lips.middle.at[1])}) * pucker * 0.22 * near(p, ${spot(lips.middle)});
+  p.y -= open * 5.0 * near(p, ${spot(chin)});
 
-  float across = clamp((p.x - 276.0) / 71.0, 0.0, 1.0);
-  float seam = 317.5 + 0.9 * across;
+  float across = clamp((p.x - ${num(lips.start)}) / ${num(lips.width)}, 0.0, 1.0);
+  float seam = ${num(lips.seam)} + ${num(lips.seamSlope)} * across;
   float gap = open * 17.0 * pow(4.0 * across * (1.0 - across), 0.75);
   float below = p.y - seam;
   float depth = below;                        // position inside the open mouth
@@ -204,12 +207,12 @@ void main() {
   else if (below > 0.0) p.y = seam;
 
   vec2 onFace = p;
-  p = moveEye(p, vec2(241.0, 224.5), vec2(296.0, 234.0), 13.2, 6.5, vec2(267.5, 226.0), eyeR, lidR.y);
-  p = moveEye(p, vec2(380.0, 229.0), vec2(337.0, 234.0), 12.5, 7.0, vec2(357.0, 229.0), eyeL, lidL.y);
+  p = moveEye(p, ${lids(eyes.right)}, ${vec(eyes.right.iris)}, eyeR, lidR.y);
+  p = moveEye(p, ${lids(eyes.left)}, ${vec(eyes.left.iris)}, eyeL, lidL.y);
 
   vec3 color = paint(p);
-  color = closeLid(color, onFace, vec2(241.0, 224.5), vec2(296.0, 234.0), 13.2, 6.5, eyeR.z);
-  color = closeLid(color, onFace, vec2(380.0, 229.0), vec2(337.0, 234.0), 12.5, 7.0, eyeL.z);
+  color = closeLid(color, onFace, ${lids(eyes.right)}, eyeR.z);
+  color = closeLid(color, onFace, ${lids(eyes.left)}, eyeL.z);
 
   if (gap > 0.3) {
     float inside = smoothstep(0.0, 1.0, depth) * (1.0 - smoothstep(gap - 1.0, gap, depth));
@@ -221,10 +224,10 @@ void main() {
     color = mix(color, mouth, inside);
   }
 
-  float cheeks = near(p, vec2(256.5, 271.5), vec2(23.0, 17.0)) + near(p, vec2(363.0, 270.0), vec2(17.0, 17.0));
+  float cheeks = near(p, ${spot(cheeks.right.blush)}) + near(p, ${spot(cheeks.left.blush)});
   color = mix(color, color * vec3(1.06, 0.74, 0.72), cheeks * blush * 0.6);
   // two soft creases across the top of a wrinkled nose
-  float crease = near(onFace, vec2(316.0, 240.0), vec2(9.0, 2.6)) + near(onFace, vec2(317.0, 248.0), vec2(10.0, 2.6));
+  float crease = near(onFace, ${spot(nose.creases[0])}) + near(onFace, ${spot(nose.creases[1])});
   color *= 1.0 - 0.09 * wrinkle * crease;
   gl_FragColor = vec4(color, 1.0);
 }

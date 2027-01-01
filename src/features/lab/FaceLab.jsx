@@ -1,6 +1,7 @@
 import { useState } from "react";
-import Avatar from "./Avatar.jsx";
+import Avatar from "../avatar/Avatar.jsx";
 import { completePose, LIMITS, POSES } from "../avatar/poses.js";
+import "./lab.css";
 
 const EMOTIONS = ["IDLE", ...Object.keys(POSES)];
 const round = (value) => Math.round(value * 100) / 100;
@@ -11,7 +12,7 @@ const GROUPS = Object.entries(LIMITS).map(([part, limit]) =>
 );
 
 // Tunes a pose by hand. Nothing is saved: copy the JSON into poses.js.
-export default function FaceLab() {
+export default function FaceLab({ character }) {
   const [emotion, setEmotion] = useState("IDLE");
   const [pose, setPose] = useState(() => completePose());
   const [still, setStill] = useState(true);
@@ -27,7 +28,7 @@ export default function FaceLab() {
   return (
     <main className="lab">
       <section className="lab-stage">
-        <Avatar emotion={emotion} pose={pose} still={still} speaking={speaking} />
+        <Avatar character={character} emotion={emotion} pose={pose} still={still} speaking={speaking} />
       </section>
       <section className="lab-panel">
         <select value={emotion} onChange={(e) => load(e.target.value)} aria-label="Preset">

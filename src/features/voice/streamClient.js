@@ -1,6 +1,6 @@
 import { FINAL_CLOSE_MESSAGES, PROTOCOL_VERSION, RECONNECT_BASE_MS, RECONNECT_MAX_MS } from "./constants.js";
 
-// The /v1/stream connection: opens the session and reconnects with growing, randomised delays.
+// The /v1/stream/fe connection: opens the session and reconnects with growing, randomised delays.
 export function createStreamClient({ url, robotId, onReady, onMessage, onDown, onClosed }) {
   let socket = null;
   let timer = null;

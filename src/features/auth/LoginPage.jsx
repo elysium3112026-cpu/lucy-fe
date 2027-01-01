@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import Avatar from "./Avatar.jsx";
+import Avatar from "../avatar/Avatar.jsx";
+import { useAuth } from "./AuthProvider.jsx";
+import "./login.css";
 
-const WELCOME_MS = 1100; // Lucy smiles before the call screen opens
+const WELCOME_MS = 1100; // the character smiles before the call screen opens
 
 const SHUT = { open: 0 };
-// What Lucy does while you fill in the form. She does not look at your password.
+// What the character does while you fill in the form. She does not look at your password.
 const POSES = {
   email: { head: { yaw: 0.5, pitch: -0.2 }, leftEye: { x: 0.7, y: 0.2 }, rightEye: { x: 0.7, y: 0.2 }, lips: { smile: 0.4 } },
   password: { head: { yaw: -0.4, pitch: -0.3 }, leftEye: SHUT, rightEye: SHUT, lips: { smile: 0.5 } },
@@ -12,14 +14,15 @@ const POSES = {
 };
 
 // Dummy login: any email and password work, and neither is stored or sent anywhere.
-export default function Login({ onSignIn }) {
+export default function LoginPage({ character }) {
+  const { signIn } = useAuth();
   const [focus, setFocus] = useState(null); // email | password
   const [visible, setVisible] = useState(false);
   const [welcome, setWelcome] = useState(false);
 
   useEffect(() => {
     if (!welcome) return;
-    const timer = setTimeout(onSignIn, WELCOME_MS);
+    const timer = setTimeout(signIn, WELCOME_MS);
     return () => clearTimeout(timer);
   }, [welcome]);
 
@@ -29,7 +32,7 @@ export default function Login({ onSignIn }) {
   return (
     <main className={`login${welcome ? " login-done" : ""}`}>
       <div className="login-stage">
-        <Avatar emotion={welcome ? "HAPPY" : "IDLE"} pose={pose} />
+        <Avatar character={character} emotion={welcome ? "HAPPY" : "IDLE"} pose={pose} />
       </div>
 
       <section className="login-panel">
@@ -39,8 +42,8 @@ export default function Login({ onSignIn }) {
             setWelcome(true);
           }}
         >
-          <h1>{welcome ? "There you are." : "Lucy is ready to talk."}</h1>
-          <p className="login-lead">{welcome ? "Calling Lucy…" : "Sign in to start your call."}</p>
+          <h1>{welcome ? "There you are." : `${character.name} is ready to talk.`}</h1>
+          <p className="login-lead">{welcome ? `Calling ${character.name}…` : "Sign in to start your call."}</p>
 
           <label htmlFor="email">Email</label>
           <input id="email" name="email" type="email" autoComplete="off" placeholder="you@example.com" required disabled={welcome} {...watch("email")} />
@@ -48,7 +51,7 @@ export default function Login({ onSignIn }) {
           <label htmlFor="password">Password</label>
           <div className="login-password">
             <input id="password" name="password" type={visible ? "text" : "password"} autoComplete="off" required disabled={welcome} {...watch("password")} />
-            {/* keeps the field focused, so Lucy peeks instead of opening her eyes */}
+            {/* keeps the field focused, so she peeks instead of opening her eyes */}
             <button type="button" aria-pressed={visible} onMouseDown={(event) => event.preventDefault()} onClick={() => setVisible(!visible)}>
               {visible ? "Hide" : "Show"}
             </button>

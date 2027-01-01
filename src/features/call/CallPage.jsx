@@ -1,25 +1,16 @@
-import { useEffect, useState } from "react";
-import Avatar from "./Avatar.jsx";
+import { useAuth } from "../auth/AuthProvider.jsx";
+import Avatar from "../avatar/Avatar.jsx";
 import { useVoiceChat } from "../voice/useVoiceChat.js";
+import { useCallTime } from "./useCallTime.js";
+import "./call.css";
 
 const EMOTION_BY_STATE = { listening: "LISTENING", thinking: "THINKING" };
 const STATE_LABELS = { connecting: "Connecting…", listening: "Listening", thinking: "Thinking…", speaking: "Speaking" };
 
-function useCallTime(running) {
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => {
-    setSeconds(0);
-    if (!running) return;
-    const started = Date.now();
-    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
-    return () => clearInterval(timer);
-  }, [running]);
-  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
 // The video-call screen.
-export default function Call({ onSignOut }) {
-  const v = useVoiceChat();
+export default function CallPage({ character }) {
+  const { signOut } = useAuth();
+  const v = useVoiceChat(character);
   const inCall = v.status === "on";
   const speaking = v.agentState === "speaking";
   const time = useCallTime(inCall);
@@ -31,14 +22,14 @@ export default function Call({ onSignOut }) {
     <main className="app">
       <section className="call">
         <div className="room" aria-hidden="true" />
-        <Avatar emotion={emotion} speaking={speaking} pose={face} />
+        <Avatar character={character} emotion={emotion} speaking={speaking} pose={face} />
 
         <header className="call-top">
-          <strong>Lucy</strong>
+          <strong>{character.name}</strong>
           <span className="meta">{inCall ? `${STATE_LABELS[v.agentState] || ""} · ${time}` : "Not in a call"}</span>
         </header>
 
-        <button className="sign-out" onClick={onSignOut}>Sign out</button>
+        <button className="sign-out" onClick={signOut}>Sign out</button>
 
         <div className="call-bottom">
           {v.error && <p className="err">{v.error}</p>}
