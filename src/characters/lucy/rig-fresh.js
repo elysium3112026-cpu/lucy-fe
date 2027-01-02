@@ -36,8 +36,8 @@ export const rigFresh = {
     left: { middle: [265.5, 198], outer: [284.5, 193.5], inner: [242, 206] },
   },
   eyes: {
-    right: { outer: [161, 231.8], inner: [201, 237.2], up: 12.2, down: 4.2, iris: [181, 231], lowerLid: spot(181, 241, 20, 7), lidRise: 3, lidCurve: 0.35 },
-    left: { outer: [286, 225], inner: [247, 232.2], up: 11.9, down: 4.2, iris: [269.4, 224.6], lowerLid: spot(268, 235, 20, 7), lidRise: 3, lidCurve: 0.35 },
+    right: { x: [153, 202.8], upper: [233.5, 229.5, 227, 229.8, 238], lower: [234.5, 239, 241, 240.5, 238.5], shut: [233.5, 236.5, 238, 238.5, 238.3], crease: [229, 224, 222, 225, 237], iris: [181, 231], lowerLid: spot(181, 241, 20, 7) },
+    left: { x: [302, 247], upper: [221, 223.3, 220.3, 222.3, 233], lower: [221, 229.5, 234.5, 235.5, 234], shut: [221, 228, 232.2, 233.5, 233.8], crease: [218, 216.5, 214, 217.5, 232], iris: [269.4, 224.6], lowerLid: spot(268, 235, 20, 7) },
   },
   cheeks: {
     right: { raise: spot(172, 272, 26, 20), smile: spot(174, 287, 27, 25), blush: spot(166, 270, 18, 18) },
